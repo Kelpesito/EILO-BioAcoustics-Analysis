@@ -398,9 +398,27 @@ sAUC = 0.5: no better than chance; sAUC = 1: perfect separation in the region. *
 
 #### 3.0. Descriptive analysis
 
-- Distributions of the features per class.
-- Pairwise scatter plots per class.
-- Correlation matrix.
+Features of the candidates of C2 (candidate table of the [full run](#2️⃣-phase-2--feature-definition)) in the tuning mixtures, in two classes (unweighted):
+
+- **Artifacts:** the candidates that touch $Z_i$, in the mixtures with SNR < 0 dB (13 578). Those of SNR ≥ 0 dB are left out: missing them costs nothing ($q = 1$) and most of them are events of the clean signal.
+- **Rest:** the candidates out of $Z_i$, at any SNR (80 644).
+
+**Outputs:** statistics of each feature per class (`describe`, CV, skewness, kurtosis), distributions (histogram + kernel density), pairwise scatter plots and Spearman correlation matrix (artifacts, rest and all).
+
+| Feature | Median (artifacts / rest) | Separation |
+|:--------|:-------------------------:|:-----------|
+| `z_max`     | 12.4 / 2.8   | Best: rest almost all in 2–4; `z_max` > 6 keeps 74 % of the artifacts and 2.4 % of the rest (> 30: 27 % / 0 %) |
+| `isolation` | 7.4 / 1.6    | Good: ≥ 12 keeps 40 % / 0.7 % |
+| `bands`     | 7 / 2        | Moderate: 63 % of the rest has 1–2 bands, but both tails overlap |
+| `r_med`, `r_max` | 17.6 / 12.4, 59 / 41 | None by themselves: loud events of the clean signal are as strong as the artifacts |
+| `width_med` | 15.6 / 19.5 ms | Veto: ≤ 25 ms keeps 89 % of the artifacts and 69 % of the rest |
+| `width_max` | 32.4 / 23.7 ms | Inverted: the artifacts are wider (detected in more low bands); ≤ 35 ms keeps 58 % / 82 % |
+| `misalign`  | 0.12 / 0     | Dominated by `bands`: 0 by definition with 1 band (66 % of the rest is 0) |
+
+- **Pairs:** in `z_max` vs `r_med` / `r_max` the rest is a horizontal band (any intensity, low `z_max`) and the artifacts a diagonal: intensity only helps together with `z_max`.
+- **Correlation:** within the artifacts, `bands`, `r_med`, `r_max`, `z_max` and `isolation` are correlated (0.65–0.76: all grow with the loudness of the artifact); in the rest, `z_max` is almost independent of the intensity, and `width_med`–`width_max` are correlated (0.80, few bands).
+- **Hard artifacts:** low `z_max`, low `isolation` and few bands, overlapping the rest; mostly at −10 and −5 dB (`z_max` ≤ 5: 28 % and 46 % of their artifacts), the SNR where C2 detects less ([full run](#2️⃣-phase-2--feature-definition)).
+- **Repetition:** the 80 644 candidates of the rest come from ~13 900 distinct spans (each event of a clean signal is repeated in every combination of artifact, position and SNR): the bootstrap must be grouped by signal and artifact.
 
 #### 3.1. Univariate analysis
 

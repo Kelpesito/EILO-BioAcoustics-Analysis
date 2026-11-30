@@ -144,6 +144,10 @@ EILO-BioAcoustics-Analysis/
 ---
 
 ## 📝 Changelog
+- **v2.3.14**
+    - Phase 3 (rule selection) of the parameter optimization of the denoising algorithm:
+        - Descriptive analysis:  classes of the candidates of C2, statistics of each feature, distributions, pairwise scatter plots and correlation matrices (matplotlib/seaborn and plotly).
+
 - **v2.3.13**
     - Phase 2 (feature definition) of the parameter optimization of the denoising algorithm: done.
         - Full run with C2.

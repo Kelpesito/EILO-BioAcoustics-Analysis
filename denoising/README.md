@@ -624,7 +624,9 @@ Optimization of the parameters of the algorithm, following [PARAMETER_OPTIMIZATI
       | **C2** | 0.9089 | 0.9197 | 0.052 | −9.4 dB |
 
       The candidate table reproduces the detection and the false positives of the full run (100 % of the mixtures). With the current rules, C2 has fewer false positives (Rhonchi 0.156 → 0) and attenuates the detected artifacts better, but detects fewer at −10 and −5 dB (1905 mixtures lost vs 756 gained). The undetected artifacts keep $q = q(s)$. Last: the scores of each cell (inputs of $\hat{S}$ in phase 3).
-6. **Phase 3 — Rule selection:** descriptive and univariate analysis, provisional optimization (estimated score $\hat{S}$), importance of each condition and backward pruning.
+6. **Phase 3 — Rule selection:**
+    - **6.1. Descriptive analysis:** features of the candidates of C2 in two classes: artifacts (candidates in $Z_i$, SNR < 0 dB) and rest (out of $Z_i$). Statistics per class (`describe`, CV, skewness, kurtosis), distributions (histogram + kernel density), pairwise scatter plots (seaborn `pairplot`, all the candidates) and Spearman correlation matrices (artifacts, rest, all); last cell: interactive (plotly) versions of the three figures. `z_max` and `isolation` separate best, `width_med` works as a veto, `r_med`/`r_max` do not separate by themselves, `width_max` is inverted and `misalign` depends on `bands` (see [3.0](PARAMETER_OPTIMIZATION.md#30-descriptive-analysis)).
+    - **6.2–6.5** (pending): univariate analysis, provisional optimization (estimated score $\hat{S}$), importance of each condition and backward pruning.
 7. **Phase 4 — Attenuation.**
 8. **Phase 5 — Validation:** sensitivity to λ, comparison and generalization.
 
@@ -656,5 +658,5 @@ Figure functions of `denoise_summary_plots.ipynb`, from `remove_noise(..., retur
 - [x] Click-only transient removal (4 rules + border rule), checked by eye and by ear on real fragments.
 - [x] Summary figures (`summary_plots.py`) and example in `denoise_soundwaveletSWT.ipynb`.
 - [x] Evaluation (`evaluation_denoise.ipynb`): experiment 1 (single artifact) and experiment 2 (several artifacts + idempotence).
-- [ ] Optimization of the thresholds (in progress: phases 0–2 done).
+- [ ] Optimization of the thresholds (in progress: phases 0–2 done, phase 3 in progress).
 - [ ] Port of the current version to the dataset pipeline.
