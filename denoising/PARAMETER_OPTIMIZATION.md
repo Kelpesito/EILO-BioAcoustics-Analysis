@@ -395,6 +395,8 @@ sAUC = 0.5: no better than chance; sAUC = 1: perfect separation in the region. *
 ### 3️⃣ Phase 3 — Rule selection
 
 - **Goal:** define the rule matrix: 4 cases × 8 features (see [6️⃣ Click rules](README.md#6️⃣-click-rules)).
+- **C2:** the current rules (v4, [6️⃣ Click rules](README.md#6️⃣-click-rules)) with the candidates and features of C2, those of the full run: $\hat{S} = S = 0.9089$.
+- **T0:** best set of thresholds of the whole tuning set in the provisional optimization ([3.2](#32-provisional-optimization)), the rules from which [3.3](#33-importance-of-each-condition) and [3.4](#34-backward-pruning) start.
 
 #### 3.0. Descriptive analysis
 
@@ -424,7 +426,14 @@ Features of the candidates of C2 (candidate table of the [full run](#2️⃣-pha
 
 For each case:
 
-**1. Filter with the main condition of the case:** among the candidates, keep only those that meet the main condition of each case. For example, for the impulsive case, keep only the candidates with `z_max` ≥ `Z_CLICK`.
+**1. Filter with the main condition of the case:** among the candidates, keep only those that meet the main condition of each case (threshold of C2):
+
+| Case | Main condition |
+|:-----|:---------------|
+| Broadband click | `bands` ≥ 6 |
+| Impulsive click | `z_max` > 30 |
+| Isolated transient | `isolation` ≥ 12 |
+| Aligned transient | `misalign` ≤ 0.3 |
 
 **2. Minimum condition:** there must be enough candidates of both classes to compute the AUC reliably. The standard error of the AUC is:
 
@@ -438,22 +447,41 @@ $$
 3\cdot SE \leq 0.1 \Longrightarrow SE \leq \frac{0.1}{3} \approx 0.033 \approx 0.03
 $$
 
-- The samples used to compute the AUC are not independent, so the standard error is computed with a **bootstrap grouped by signal and by artifact**.
-- If $SE < 0.03$ is not met, relax the filter to cover one more percentile of the data, and repeat.
+- If $SE \leq 0.03$ is not met, relax the filter to cover one more percentile of the data (quantile of the main feature in all the candidates), and repeat, down to no filter (relaxation limit).
 
-> **Adaptive margin:** relaxing the filter adds candidates, but not different signals or artifacts, so the SE of the grouped bootstrap has a floor that depends on how many signals and artifacts there are. First of all, compute the SE with all the candidates (no filter): if it is already $> 0.03$, the criterion can never be met.
->
-> If $SE < 0.03$ is still not met at the relaxation limit (the most permissive value of the search range):
-> - $|AUC - 0.5| \geq \max(0.1,\ 3 \cdot SE)$ is required: with less information, stronger evidence is required, and a useless feature still has a ~0.3 % probability of passing.
-> - New conditions that do not pass the margin are not added; those already in v4 are kept (the pruning will decide whether they are redundant).
+> **Analytic SE:** the formula assumes independent candidates, so it only checks how many candidates of each class there are. The candidates are not independent (each event of a clean signal is repeated in every combination of artifact, position and SNR), but the SE of the bootstrap grouped by signal and by artifact cannot be used here: with only 29 clean signals it is already 0.044 with all the candidates, so no filter could meet the criterion. The dependence is taken into account in the prefilter.
 
-**3. Prefilter:** for each of the other 7 features, compute the AUC. Depending on the AUC:
+**3. Prefilter:** for each of the other 7 features, compute the AUC in the filter and its $SE_{\text{boot}}$ (bootstrap grouped by signal and by artifact: clean signals and artifacts resampled independently, 1000 replicates). The condition is added if:
+
+$$
+\textbf{Condition added:}\quad |AUC - 0.5| \geq \max(0.1,\ 3 \cdot SE_{\text{boot}})
+$$
 
 | AUC | Interpretation | Condition |
 |:----|:---------------|:---------:|
-| $\geq 0.5$ | Artifacts have higher values | ≥ |
-| $\leq 0.5$ | Artifacts have lower values | ≤ |
-| $\|AUC - 0.5\| \leq 0.1$ | The distributions overlap and the feature does not help in this case | Not added |
+| $> 0.5$ | Artifacts have higher values | ≥ |
+| $< 0.5$ | Artifacts have lower values | ≤ |
+| $\|AUC - 0.5\| < \max(0.1,\ 3 \cdot SE_{\text{boot}})$ | The distributions overlap and the feature does not help in this case | Not added |
+
+At the relaxation limit, the conditions of C2 that do not reach the margin are kept (the pruning will decide whether they are redundant).
+
+**Filters:**
+
+| Case | Filter | Artifacts / Rest |
+|:-----|:-------|:----------------:|
+| Broadband click | `bands` ≥ 6 | 8645 / 9053 |
+| Impulsive click | `z_max` ≥ 14.2 (relaxed 3 percentiles: with `z_max` > 30 there is no rest) | 6283 / 185 |
+| Isolated transient | `isolation` ≥ 12 | 5440 / 562 |
+| Aligned transient | `misalign` ≤ 0.3 | 12540 / 74383 |
+
+**Directions of the thresholds** (AUC in brackets; **main**: main condition; —: not added):
+
+| Case | `bands` | `r_med` | `r_max` | `z_max` | `isolation` | `width_med` | `width_max` | `misalign` |
+|:-----|:-------:|:-------:|:-------:|:-------:|:-----------:|:-----------:|:-----------:|:----------:|
+| Broadband click | **main** | ≥ (0.72) | — (0.38) | ≥ (0.96) | ≥ (0.82) | — (0.46) | — (0.51) | — (0.54) |
+| Impulsive click | ≥ (0.68) | ≥ (0.78) | — (0.60) | **main** | ≤ (0.35) | ≤ (0.18) | ≤ (0.22) | ≤ (0.18) |
+| Isolated transient | ≥ (0.72) | ≥ (0.83) | — (0.49) | ≥ (0.79) | **main** | ≤ (0.01) | ≤ (0.13) | ≤ (0.01) |
+| Aligned transient | ≥ (0.85) | — (0.59) | — (0.61) | ≥ (0.94) | ≥ (0.85) | — (0.43) | ≥ (0.70) | **main** |
 
 #### 3.2. Provisional optimization
 
@@ -504,19 +532,78 @@ A value is missing when an artifact is never detected (or never missed) in a cel
 
 > If the full run gives $q^{\text{det}}$ of every mixture (forcing the attenuation of its candidate), no imputation is needed.
 
-**Procedure:**
+**Procedure** ([search_thresholds.py](search_thresholds.py)):
 
-1. **Search:** Bayesian optimization over the conditions that passed the prefilter, maximizing the estimated score.
-2. **Cross-validation:** 5-fold cross-validation → 5 sets of thresholds + 5 values of $\hat{S}$.
+1. **Structure:** the conditions that passed the prefilter ([3.1](#31-univariate-analysis)): 23 thresholds (4 + 7 + 7 + 5). Each one is searched in a range that includes the value that switches it off (met by every candidate):
+
+   | Condition | Range | Condition | Range |
+   |:----------|:------|:----------|:------|
+   | `bands` ≥ | 1–10 (integer) | `width_med` ≤ | 5–110 ms |
+   | `r_med` ≥ | 5.5–250 (log) | `width_max` ≤ | 5–130 ms |
+   | `z_max` ≥ | 0.3–150 (log) | `width_max` ≥ | 1–90 ms |
+   | `isolation` ≥ | 0.01–100 (log) | `misalign` ≤ | 0–5.5 |
+   | `isolation` ≤ | 1–2000 (log) | | |
+
+   The **border rule** (`z_max` > 20 closer than 10 ms to a border) is fixed: the artifacts are never inserted at a border (only 468 of the 49 636 border candidates touch $Z_i$), so $\hat{S}$ would only see its false positives. It must be tuned with artifacts at the borders.
+2. **Search:** Bayesian optimization (Optuna TPE, multivariate) maximizing $\hat{S}$, 500 sets of thresholds per run (50 random). The first one is the **start set**: the thresholds of C2 for the conditions that C2 also has, the others switched off.
+3. **Cross-validation:** 5-fold nested cross-validation (folds of phase 1) → 5 sets of thresholds + 5 values of $\hat{S}$ on validation; the run on the whole tuning set gives **T0**.
+
+> **Check:** with the rules of C2, $\hat{S} = S$ of the full run exactly (whole tuning set and every fold).
+
+**Results:**
+
+| | $\hat{S}$ | $\hat{Q}$ | $\widehat{FP}$ | Detection |
+|:--|:--:|:--:|:--:|:--:|
+| **C2** | 0.9089 | 0.9197 | 0.052 | 0.361 |
+| **Start set** | 0.9080 | 0.9236 | 0.074 | 0.395 |
+| **T0** | 0.9163 | 0.9302 | 0.066 | 0.451 |
+
+Nested cross-validation, best set of each fold − C2 (mean ± SD over the folds):
+
+| | Training | Validation |
+|:--|:--:|:--:|
+| $\Delta\hat{S}$ | +0.010 ± 0.002 | −0.006 ± 0.013 |
+| $\Delta\hat{Q}$ | +0.008 ± 0.003 | +0.009 ± 0.003 |
+| $\Delta\widehat{FP}$ | −0.011 ± 0.020 | +0.072 ± 0.067 |
+
+- **No validated gain:** worse than C2 on validation in 3 of the 5 folds (optimism +0.016 ± 0.014).
+- **The quality generalizes, the false positives do not:** $\hat{Q}$ improves on validation in every fold, but $\widehat{FP}$ increases in folds 1, 2 and 5 (+0.09 to +0.14): with ~24 training clean signals, the thresholds learn which events of those signals must not be removed.
+- **Unstable thresholds:** they change by orders of magnitude between folds, and several conditions are switched on or off depending on the fold; many sets reach $\hat{S}$ within ±0.01 of C2 (flat landscape).
+- **The cases lose their identity:** T0 practically switches off (met by ≥ 99 % of the candidates) the main conditions of the isolated transient (`isolation` ≥ 0.046) and of the aligned transient (`misalign` ≤ 2.6), and 4 others.
 
 #### 3.3. Importance of each condition
 
+On T0; the ablations also on the validation mixtures of each fold, with its own best set:
+
 | Measure | Definition |
 |:--------|:-----------|
-| **Unique rejections** | Number of candidates that meet every condition except this one and that this condition rejects |
-| **Ablation** | $\Delta\hat{S}$ when it is disabled |
-| **Stability** | Variability of the threshold across folds |
-| **Unique detections per case** | Number of artifacts detected by that case and by no other |
+| **Unique rejections** | Number of candidates that this condition rejects and that no other rule catches (they become clicks when it is disabled): artifacts (in $Z_i$, SNR < 0 dB) and rest (false positives) |
+| **Ablation** | $\Delta\hat{S}$ when it is disabled: $\hat{S}$ without the condition − $\hat{S}$ with it (> 0: removing it improves $\hat{S}$), and its parts $\Delta\hat{Q}$ and $\Delta\widehat{FP}$ |
+| **Stability** | Variability of the threshold across folds: strictness of the threshold of each fold (position in its search range: 0 switched off, 1 strictest end), its SD and the number of folds where the condition is (almost) switched off |
+| **Unique detections per case** | Number of artifacts (mixtures with SNR < 0 dB) detected by that case and by no other; also its false positives and $\Delta\hat{S}$ when the whole case is removed |
+
+**Results (T0):**
+
+| Case | Detections (only this case) | False positives (only this case) | $\Delta\hat{S}$ without the case |
+|:-----|:--:|:--:|:--:|
+| Broadband click | 1207 (0) | 0 (0) | 0.0000 |
+| Impulsive click | 139 (41) | 2 (2) | −0.0002 |
+| Isolated transient | 10 400 (8997) | 1766 (1766) | −0.1469 |
+| Aligned transient | 128 (6) | 1 (1) | 0.0000 |
+
+| Condition | $\Delta\hat{S}$ | $\Delta\hat{Q}$ | $\Delta\widehat{FP}$ | Unique rejections (artifacts / rest) |
+|:----------|:--:|:--:|:--:|:--:|
+| Isolated transient: `bands` ≥ 4 | −0.116 | +0.008 | +0.592 | 2060 / 15 791 |
+| Impulsive click: `r_med` ≥ 18 | −0.016 | +0.003 | +0.090 | 452 / 2390 |
+| Isolated transient: `misalign` ≤ 0.63 | −0.010 | +0.001 | +0.050 | 91 / 1335 |
+| Aligned transient: `width_max` ≥ 62 ms | −0.003 | +0.000 | +0.015 | 31 / 403 |
+
+- **One effective rule:** the isolated transient makes 86 % of the detections alone and all the false positives; broadband is redundant (all its detections are also made by the transient). The "isolated transient" of T0 is not isolated: it is a narrow, aligned transient in several bands (`bands` ≥ 4, `misalign` ≤ 0.63, `width_med` ≤ 39 ms).
+- **The conditions that matter are vetoes of false positives:** the 4 above. Removing one gains little quality ($\Delta\hat{Q}$ ≤ 0.008) and adds many more false positives ($\lambda\cdot\Delta\widehat{FP}$ up to 0.12).
+- **19 of the 23 conditions are redundant** ($\Delta\hat{S}$ ≈ 0): a rejected artifact does not change $\hat{S}$ if its mixture is already detected by another candidate. Two of them even improve $\hat{S}$ when removed (isolated transient `r_med` ≥ 6.45: +0.0005; impulsive `isolation` ≤ 3.1: +0.0002): T0 is not a local optimum.
+- **Validation:** each fold relies on different conditions (means close to 0 with SD larger than the mean, e.g. aligned `bands` ≥: −0.033 ± 0.071), and the `bands` ≥ of the isolated transient, decisive in T0, does not matter in the folds (+0.0002). The solutions of the folds differ in structure, not only in thresholds.
+- **Stability:** SD of the strictness 0.14–0.43 (≈ 0.29 for thresholds drawn at random): the thresholds are not determined by the data. Switched off in ≥ 3 folds: impulsive `isolation` ≤, `width_med` ≤, `width_max` ≤ and `misalign` ≤; isolated transient `width_max` ≤; aligned transient `misalign` ≤.
+- **For the pruning:** many conditions can be removed without any change (the whole broadband case and most of the impulsive one), so the pruning curve starts flat and the ties ($\Delta\hat{S}$ = 0) need a tie-break rule.
 
 #### 3.4. Backward pruning
 

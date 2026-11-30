@@ -25,7 +25,7 @@ import pandas as pd
 from optuna.samplers import TPESampler
 from optuna.trial import FrozenTrial, TrialState
 
-from ..algorithm import remove_noise as rn
+from ...algorithm import remove_noise as rn
 
 
 # ====================================================================================================================

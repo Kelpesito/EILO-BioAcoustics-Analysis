@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score
 
-from .candidate_score import quality
+from ..candidates.candidate_score import quality
 
 
 MAX_FPR = 0.1  # Partial ROC-AUC of the selectors: false positive rate <= MAX_FPR

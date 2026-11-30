@@ -33,7 +33,7 @@ Execution:
 import argparse
 
 from src.evaluation.evaluation_plots import FIGURES, PNG_SCALE, save_figures
-from src.optimization.candidate_search import remove_noise_params
+from src.optimization.candidates.candidate_search import remove_noise_params
 from src.optimization.configs import CONFIGS, configuration
 
 

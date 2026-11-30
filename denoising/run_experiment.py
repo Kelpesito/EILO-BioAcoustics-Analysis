@@ -42,7 +42,7 @@ from scipy.signal.windows import tukey
 
 from src.evaluation.evaluation import (FS, RESULTS_DIR, experiment_file, insert_artifact, insert_artifacts, process_mixture,
                                        process_mixture_multi, run_experiment)
-from src.optimization.candidate_search import format_params, remove_noise_params
+from src.optimization.candidates.candidate_search import format_params, remove_noise_params
 from src.optimization.configs import CONFIGS, configuration
 
 

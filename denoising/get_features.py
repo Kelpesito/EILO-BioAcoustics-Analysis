@@ -53,7 +53,7 @@ from get_candidates import ID_COLUMNS, OPTIMIZATION_PATH
 from run_experiment import load_artifacts, load_clean_signals
 from src.algorithm import remove_noise as rn
 from src.evaluation import evaluation as ev
-from src.optimization.candidate_search import format_params, remove_noise_params
+from src.optimization.candidates.candidate_search import format_params, remove_noise_params
 from src.optimization.configs import CONFIGS, configuration
 from src.optimization.splits import SETS, split_results
 

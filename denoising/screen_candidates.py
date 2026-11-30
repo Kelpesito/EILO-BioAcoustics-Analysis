@@ -6,7 +6,7 @@ SCREENING OF THE CANDIDATE GENERATION OF THE TRANSIENT REMOVAL FILTER (remove_no
 Section 4.3 of parameter_optimization.ipynb (phase 1, screening): each parameter of the candidate generation is
 varied alone over the values of SCREENING, with the others at their default value (remove_noise.py). For each value,
 the candidates of the mixtures of experiment 1 are generated (run_candidates of get_candidates.py; not saved) and their
-metrics are computed (candidate_score of src/optimization/candidate_score.py, section 4.1).
+metrics are computed (candidate_score of src/optimization/candidates/candidate_score.py, section 4.1).
 The parameters are module constants of remove_noise: each value is set on the module (rn.K = 4) and copied to the
 worker processes by run_candidates, then the default value is restored.
 
@@ -42,7 +42,7 @@ from get_candidates import CANDIDATES_PATH, OPTIMIZATION_PATH, run_candidates
 from run_experiment import load_artifacts, load_clean_signals
 from src.algorithm import remove_noise as rn
 from src.evaluation.evaluation import read_results
-from src.optimization.candidate_score import candidate_score
+from src.optimization.candidates.candidate_score import candidate_score
 from src.optimization.splits import SETS, split_results
 
 

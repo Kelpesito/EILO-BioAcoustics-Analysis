@@ -36,6 +36,7 @@ Development of the **transient removal filter** of **EILO-BioAcoustics-Analysis*
     - [6️⃣ Search of the candidate generation — search_candidates.py](#6️⃣-search-of-the-candidate-generation--search_candidatespy)
     - [7️⃣ Features of the candidates — get_features.py](#7️⃣-features-of-the-candidates--get_featurespy)
     - [8️⃣ Search of the features — search_features.py](#8️⃣-search-of-the-features--search_featurespy)
+    - [9️⃣ Search of the thresholds — search_thresholds.py](#9️⃣-search-of-the-thresholds--search_thresholdspy)
 - [📁 Final folder layout](#-final-folder-layout)
 - [📓 Notebooks](#-notebooks)
     - [denoise_soundwaveletSWT.ipynb — Transient removal filter](#denoise_soundwaveletswtipynb--transient-removal-filter)
@@ -68,6 +69,7 @@ denoising/
 ├── search_candidates.py           ← script 6: Bayesian search of the candidate generation → C1 (phase 1)
 ├── get_features.py                ← script 7: features of the candidates for a configuration (phase 2)
 ├── search_features.py             ← script 8: Bayesian search of the parameters of the features → C2' (phase 2)
+├── search_thresholds.py           ← script 9: Bayesian search of the thresholds of the click rules with Ŝ (phase 3)
 ├── src/                           ← importable modules (used by the notebooks and the scripts)
 │   ├── algorithm/
 │   │   ├── remove_noise.py        ← the algorithm (same code as the Funciones cell of denoise_soundwaveletSWT.ipynb)
@@ -77,11 +79,16 @@ denoising/
 │   │   └── evaluation_plots.py    ← plotly result figures of experiments 1 and 2 (copy of the notebook; used by save_figures.py)
 │   └── optimization/
 │       ├── splits.py              ← loading of the tuning/test split and folds, split of the results into the four sets
-│       ├── candidate_score.py     ← metrics of the candidate generation (copy of sections 2 and 4.1 of the notebook)
-│       ├── candidate_search.py    ← protocol of the search of phase 1: search space, constraints, (a)/(b)/b2, choice of C1, folds
-│       ├── feature_score.py       ← metric of the features (copy of section 5.1 of the notebook)
-│       ├── feature_search.py      ← protocol of the search of phase 2: search space of each group, default + TPE, choice of C2'
-│       └── configs.py             ← configurations baseline, C1 and C2 (constants of remove_noise; option -c of the scripts)
+│       ├── configs.py             ← configurations baseline, C1 and C2 (constants of remove_noise; option -c of the scripts)
+│       ├── candidates/            ← phase 1
+│       │   ├── candidate_score.py    ← metrics of the candidate generation (copy of sections 2 and 4.1 of the notebook)
+│       │   └── candidate_search.py   ← protocol of the search of phase 1: search space, constraints, (a)/(b)/b2, choice of C1, folds
+│       ├── features/              ← phase 2
+│       │   ├── feature_score.py      ← metric of the features (copy of section 5.1 of the notebook)
+│       │   └── feature_search.py     ← protocol of the search of phase 2: search space of each group, default + TPE, choice of C2'
+│       └── thresholds/            ← phase 3
+│           ├── threshold_score.py    ← estimated score Ŝ of a set of click rules (section 6.3), from the candidate table and the full run
+│           └── threshold_search.py   ← protocol of the search of phase 3: structure of the rules, search space, start set + TPE
 └── results/                       ← experiments and their figures (see 📁 Final folder layout)
 ```
 
@@ -289,7 +296,7 @@ Summary figures of the filter applied to a fragment ([denoise_soundwaveletSWT.ip
 
 ## ▶️ Scripts
 
-Terminal versions of the heavy parts of the notebooks (e.g. for the HPC), **in order of execution**. All of them run from any folder (e.g. the repository root) and accept `-p, --processes` (worker processes; default: one per CPU core).
+Terminal versions of the heavy parts of the notebooks (e.g. for the HPC), **in order of execution**. All of them run from any folder (e.g. the repository root) and, except step 9 (single process), accept `-p, --processes` (worker processes; default: one per CPU core).
 
 | Step | Script | Notebook (sections) | Requires | Output |
 |:----:|:-------|:--------------------|:---------|:-------|
@@ -301,6 +308,7 @@ Terminal versions of the heavy parts of the notebooks (e.g. for the HPC), **in o
 | **6** | `search_candidates.py` | optimization (4.4–4.5) | steps 1, 3, 4 (`baseline/tune.csv`) | `results/optimization/candidates/search/` |
 | **7** | `get_features.py` | optimization (5.1–5.5) | steps 1, 3; 6 (`C1`); 8 (`C2`) | `results/optimization/features/<config>/` |
 | **8** | `search_features.py` | optimization (5.2.2–5.4.2) | steps 3, 6, 7 (`C1/tune.csv`) | `results/optimization/features/search/<group>/` |
+| **9** | `search_thresholds.py` | optimization (6.3) | steps 1 (`C2`), 3, 7 (`C2/tune.csv`) | `results/optimization/thresholds/` |
 
 > Some modules are **copies of notebook code**: if the notebook changes, they must also be changed. `run_experiment.py` (constants, signals and mixtures of evaluation 4, 5.1 and 6.1), `evaluation_plots.py` (evaluation 5.4 and 6.4), `candidate_score.py` (optimization 2 and 4.1) and `feature_score.py` (optimization 5.1).
 
@@ -377,7 +385,7 @@ python denoising/get_candidates.py -n baseline   # -n: output folder (default: b
 
 ### 5️⃣ Screening of the candidate generation — [screen_candidates.py](screen_candidates.py)
 
-Each parameter of the candidate generation is varied **alone** (the others at their default value, **bold**), on the tuning set; its candidates are generated with `run_candidates` (step 4, not saved) and scored with `candidate_score` ([candidate_score.py](src/optimization/candidate_score.py)).
+Each parameter of the candidate generation is varied **alone** (the others at their default value, **bold**), on the tuning set; its candidates are generated with `run_candidates` (step 4, not saved) and scored with `candidate_score` ([candidate_score.py](src/optimization/candidates/candidate_score.py)).
 
 | Parameter | Values |
 |:----------|:-------|
@@ -400,7 +408,7 @@ python denoising/screen_candidates.py --params K MASK_DILATION   # --params: onl
 
 ### 6️⃣ Search of the candidate generation — [search_candidates.py](search_candidates.py)
 
-Bayesian search (Optuna TPE) of phase 1 ([candidate_search.py](src/optimization/candidate_search.py)) → **C1**:
+Bayesian search (Optuna TPE) of phase 1 ([candidate_search.py](src/optimization/candidates/candidate_search.py)) → **C1**:
 
 - **(a) Maximum recall** → recall<sub>max</sub> and its SE (bootstrap grouped by signal and artifact).
 - **(b) Minimum load** with recall ≥ recall<sub>max</sub> − SE and median $w_i$ ≥ that of the baseline, starting from the configurations of (a); **safeguard (b2)** if no configuration meets both.
@@ -445,7 +453,7 @@ python denoising/get_features.py -c C1 -s tune         # -s: as step 4
 
 ### 8️⃣ Search of the features — [search_features.py](search_features.py)
 
-Bayesian search (Optuna TPE) of the parameters of **one group of features** ([feature_search.py](src/optimization/feature_search.py)), maximizing its metric ([feature_score.py](src/optimization/feature_score.py), section 5.1). The candidates are those of C1 and only the features of the group are recomputed (only the mixtures: the controls are not used by the metric).
+Bayesian search (Optuna TPE) of the parameters of **one group of features** ([feature_search.py](src/optimization/features/feature_search.py)), maximizing its metric ([feature_score.py](src/optimization/features/feature_score.py), section 5.1). The candidates are those of C1 and only the features of the group are recomputed (only the mixtures: the controls are not used by the metric).
 
 | Group (`-g`) | Parameters (search range) | Configurations | Recomputed per mixture |
 |:-------------|:--------------------------|:--------------:|:-----------------------|
@@ -469,6 +477,24 @@ python denoising/search_features.py -g width --trials 60 -p 64  # --trials: conf
 
 ---
 
+### 9️⃣ Search of the thresholds — [search_thresholds.py](search_thresholds.py)
+
+Bayesian search (Optuna TPE) of the **thresholds of the click rules** ([threshold_search.py](src/optimization/thresholds/threshold_search.py)), maximizing the estimated score $\hat{S}$ ([threshold_score.py](src/optimization/thresholds/threshold_score.py)) without running the filter: detection and false positives recomputed from the candidate table of C2 (step 7) with the new rules, quality of the detected and undetected positions of each cell measured in the full run of C2 (step 1). With the rules of C2, $\hat{S} = S$ exactly (checked at the start of each run).
+
+- **Structure:** the 23 conditions of the prefilter of 6.2 (each range includes the value that switches the condition off); the border rule is fixed (`z_max` > 20). The first set (start set) has the thresholds of C2 where they apply; the best set of the run `all` is **T0**.
+- **Nested cross-validation:** the same 5 folds as step 6, plus the run `all`; each fold evaluates its best set, the start set and C2 on its validation mixtures.
+- **Time:** ~2 ms per set of thresholds (+ TPE): ~4 min per run of 500 sets, on one core.
+
+```bash
+python denoising/search_thresholds.py                     # The 5 folds and the whole tuning set
+python denoising/search_thresholds.py --runs 1            # --runs: folds 1-5 and/or all (one job per run)
+python denoising/search_thresholds.py --trials 500 --startup 50
+```
+
+**Generates:** `results/optimization/thresholds/`: `<run>_trials.csv` (one row per set: trial, start, thresholds `<case>:<feature>` with the widths in s, $\hat{S}$, $\hat{Q}$, $\widehat{FP}$, detection and click candidates), `<run>.json` (best set and $\hat{S}$ of the best set, the start set and C2, training and validation; keys `best`, `start`, `v4`), `summary.csv`, `<runs>.log` and `<run>.db` (resume, as step 6).
+
+---
+
 ## 📁 Final folder layout
 
 After running the scripts, the outputs are (compare with [📂 Repository layout](#-repository-layout)):
@@ -488,9 +514,10 @@ denoising/
         │   ├── <name>/<set>.csv     ← step 4: one row per mixture (metrics of its candidates)
         │   ├── screening/           ← step 5: <PARAMETER>.csv, one row per value
         │   └── search/              ← step 6: <run>.db, <run>_trials.csv, <run>.json, <runs>.log, summary.csv
-        └── features/
-            ├── <config>/<set>.csv   ← step 7: one row per candidate (span, touches_zone, features, rules)
-            └── search/<group>/      ← step 8: <run>.db, <run>_trials.csv, <run>.json, <runs>.log, summary.csv
+        ├── features/
+        │   ├── <config>/<set>.csv   ← step 7: one row per candidate (span, touches_zone, features, rules)
+        │   └── search/<group>/      ← step 8: <run>.db, <run>_trials.csv, <run>.json, <runs>.log, summary.csv
+        └── thresholds/              ← step 9: <run>.db, <run>_trials.csv, <run>.json, <runs>.log, summary.csv
 ```
 
 Every `.csv` and `.json` is versioned (each `experiment_2.csv` with git LFS): among others, `splits/` (the HPC and the notebook must use the same split and folds) and `candidates/baseline/tune.csv` (required by step 6). Not versioned: the `.db` (only to resume a run) and `.log` of the searches.
@@ -625,8 +652,11 @@ Optimization of the parameters of the algorithm, following [PARAMETER_OPTIMIZATI
 
       The candidate table reproduces the detection and the false positives of the full run (100 % of the mixtures). With the current rules, C2 has fewer false positives (Rhonchi 0.156 → 0) and attenuates the detected artifacts better, but detects fewer at −10 and −5 dB (1905 mixtures lost vs 756 gained). The undetected artifacts keep $q = q(s)$. Last: the scores of each cell (inputs of $\hat{S}$ in phase 3).
 6. **Phase 3 — Rule selection:**
-    - **6.1. Descriptive analysis:** features of the candidates of C2 in two classes: artifacts (candidates in $Z_i$, SNR < 0 dB) and rest (out of $Z_i$). Statistics per class (`describe`, CV, skewness, kurtosis), distributions (histogram + kernel density), pairwise scatter plots (seaborn `pairplot`, all the candidates) and Spearman correlation matrices (artifacts, rest, all); last cell: interactive (plotly) versions of the three figures. `z_max` and `isolation` separate best, `width_med` works as a veto, `r_med`/`r_max` do not separate by themselves, `width_max` is inverted and `misalign` depends on `bands` (see [3.0](PARAMETER_OPTIMIZATION.md#30-descriptive-analysis)).
-    - **6.2–6.5** (pending): univariate analysis, provisional optimization (estimated score $\hat{S}$), importance of each condition and backward pruning.
+    - **6.1. Descriptive analysis:** features of the candidates of C2 in two classes: artifacts (candidates in $Z_i$, SNR < 0 dB) and rest (out of $Z_i$). Statistics per class (`describe`, CV, skewness, kurtosis), distributions (histogram + kernel density), pairwise scatter plots (seaborn `pairplot`, all the candidates) and Spearman correlation matrices (artifacts, rest, all); last cell: interactive (plotly) versions of the three figures. `z_max` and `isolation` separate best, `width_med` works as a veto, `r_med`/`r_max` do not separate by themselves, `width_max` is inverted and `misalign` depends on `bands`.
+    - **6.2. Univariate analysis:** for each case, filter with its main condition (`bands` ≥ 6, `z_max` > 30, `isolation` ≥ 12, `misalign` ≤ 0.3), relaxed one percentile at a time until the analytic SE of the AUC is ≤ 0.03 (only the impulsive case: `z_max` ≥ 14.2), and AUC of the other 7 features with the SE of the bootstrap grouped by signal and by artifact: condition ≥ / ≤ if |AUC − 0.5| ≥ max(0.1, 3·SE).
+    - **6.3. Provisional optimization** ([script 9](#9️⃣-search-of-the-thresholds--search_thresholdspy)): estimated score $\hat{S}$ (detections recomputed from the candidate table, quality of each cell from the full run; $\hat{S} = S$ with the rules of C2), Bayesian search of the 23 thresholds and nested cross-validation. Summary (T0 = best set of the whole tuning set, % of the candidates that meet each condition; $\hat{S}$ of C2, the start set and T0) and figures: history, $\hat{S}$ vs value of each threshold, cross-validation and stability. T0 improves $\hat{S}$ from 0.9089 to 0.9163 on the tuning set, but not on validation (best − C2: −0.006 ± 0.013): $\hat{Q}$ generalizes (+0.009), the false positives do not (+0.072); unstable thresholds.
+    - **6.4. Importance of each condition** (on T0): ablation ($\Delta\hat{S}$ without the condition, whole tuning set and validation of the folds), unique rejections, stability of the threshold over the folds, and detections, false positives and ablation of each case. The isolated transient makes 86 % of the detections alone and all the false positives; only 4 conditions matter (vetoes of false positives: isolated transient `bands` ≥ and `misalign` ≤, impulsive `r_med` ≥, aligned `width_max` ≥).
+    - **6.5** (pending): backward pruning.
 7. **Phase 4 — Attenuation.**
 8. **Phase 5 — Validation:** sensitivity to λ, comparison and generalization.
 

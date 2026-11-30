@@ -1,0 +1,81 @@
+{
+  "run": "fold_1",
+  "config": "C2",
+  "lam": 0.21,
+  "n_trials": 500,
+  "best": {
+    "trial": 150,
+    "start": false,
+    "params": {
+      "broadband:bands": 5,
+      "broadband:r_med": 10.091729346145259,
+      "broadband:z_max": 2.3514336351754666,
+      "broadband:isolation": 0.014846949594289033,
+      "impulsive:z_max": 31.59581175435939,
+      "impulsive:bands": 2,
+      "impulsive:r_med": 16.741994070312217,
+      "impulsive:isolation": 1419.7881735984502,
+      "impulsive:width_med": 0.06897001912138236,
+      "impulsive:width_max": 0.03717217243844082,
+      "impulsive:misalign": 0.7764351848336013,
+      "transient:isolation": 6.868818631099169,
+      "transient:bands": 9,
+      "transient:r_med": 97.31115193285368,
+      "transient:z_max": 0.30478869947083603,
+      "transient:width_med": 0.03602930688901387,
+      "transient:width_max": 0.10347772755703047,
+      "transient:misalign": 4.992054936710405,
+      "aligned:misalign": 2.894786566455684,
+      "aligned:bands": 2,
+      "aligned:z_max": 4.88896106206897,
+      "aligned:isolation": 0.7877913527111661,
+      "aligned:width_max": 0.020085815069020078
+    }
+  },
+  "train": {
+    "best": {
+      "S": 0.9136872936891078,
+      "Q": 0.9266220762978035,
+      "FP": 0.06159420289855072,
+      "detection": 0.42558876811594193,
+      "click_candidates": 8066
+    },
+    "start": {
+      "S": 0.9018295311241165,
+      "Q": 0.9213458354719425,
+      "FP": 0.09293478260869564,
+      "detection": 0.3751056763285021,
+      "click_candidates": 7749
+    },
+    "v4": {
+      "S": 0.9042910994324161,
+      "Q": 0.9179233458092277,
+      "FP": 0.06491545893719806,
+      "detection": 0.3488375603864732,
+      "click_candidates": 6849
+    }
+  },
+  "validation": {
+    "best": {
+      "S": 0.9007929924250994,
+      "Q": 0.9266929924250994,
+      "FP": 0.12333333333333334,
+      "detection": 0.5208333333333333,
+      "click_candidates": 773
+    },
+    "start": {
+      "S": 0.9218171224881728,
+      "Q": 0.9219921224881729,
+      "FP": 0.0008333333333333334,
+      "detection": 0.4458333333333333,
+      "click_candidates": 536
+    },
+    "v4": {
+      "S": 0.9204492725612368,
+      "Q": 0.9204492725612368,
+      "FP": 0.0,
+      "detection": 0.4158333333333333,
+      "click_candidates": 499
+    }
+  }
+}

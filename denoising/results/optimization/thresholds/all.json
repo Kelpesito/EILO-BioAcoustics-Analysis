@@ -1,0 +1,59 @@
+{
+  "run": "all",
+  "config": "C2",
+  "lam": 0.21,
+  "n_trials": 500,
+  "best": {
+    "trial": 284,
+    "start": false,
+    "params": {
+      "broadband:bands": 9,
+      "broadband:r_med": 49.497391522894745,
+      "broadband:z_max": 30.152195125707127,
+      "broadband:isolation": 0.02201602829780133,
+      "impulsive:z_max": 2.343121043800828,
+      "impulsive:bands": 2,
+      "impulsive:r_med": 18.009826078533663,
+      "impulsive:isolation": 3.0920394076349287,
+      "impulsive:width_med": 0.02182649014005497,
+      "impulsive:width_max": 0.029149725429531963,
+      "impulsive:misalign": 3.507009201629687,
+      "transient:isolation": 0.046158887595228106,
+      "transient:bands": 4,
+      "transient:r_med": 6.451615523518364,
+      "transient:z_max": 0.7336589037824011,
+      "transient:width_med": 0.039141444383149177,
+      "transient:width_max": 0.12569287659994732,
+      "transient:misalign": 0.6297252771872506,
+      "aligned:misalign": 2.5874654283634,
+      "aligned:bands": 8,
+      "aligned:z_max": 6.0890413146978055,
+      "aligned:isolation": 17.33789251439974,
+      "aligned:width_max": 0.061695550609500854
+    }
+  },
+  "train": {
+    "best": {
+      "S": 0.9162914054542879,
+      "Q": 0.9302153184977662,
+      "FP": 0.06630434782608693,
+      "detection": 0.4509838830584708,
+      "click_candidates": 13797
+    },
+    "start": {
+      "S": 0.9080144891325475,
+      "Q": 0.9235519703919177,
+      "FP": 0.07398800599700148,
+      "detection": 0.3951836581709144,
+      "click_candidates": 12515
+    },
+    "v4": {
+      "S": 0.9088609851097486,
+      "Q": 0.919715183010798,
+      "FP": 0.05168665667166416,
+      "detection": 0.3612912293853071,
+      "click_candidates": 11013
+    }
+  },
+  "validation": null
+}

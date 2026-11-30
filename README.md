@@ -144,6 +144,17 @@ EILO-BioAcoustics-Analysis/
 ---
 
 ## 📝 Changelog
+- **v2.3.15**
+    - `denoising/src/optimization` reorganized into one subpackage per phase.
+    - Phase 3 (rule selection) of the parameter optimization of the denoising algorithm:
+        - Univariate analysis: filter of each case with its main condition, AUC of each feature with the SE of the bootstrap grouped by signal and by artifact, direction of each threshold and summary table.
+        - Provisional optimization:
+            - New script `denoising/search_thresholds.py`: Bayesian search of the 23 thresholds of the click rules with the estimated score Ŝ, nested cross-validation
+            - New module `denoising/src/optimization/thresholds/threshold_score.py`: Ŝ from the candidate table and the full run of C2
+            - New module: `denoising/src/opimization/thresholds/threshold_search.py`: structure of the rules, search ranges, start set, TPE. 
+            - Results and figures in `parameter_optimization.ipynb`.
+        - Importance of each condition: ablation, unique rejections, stability over the folds and importance of each case, on T0.
+
 - **v2.3.14**
     - Phase 3 (rule selection) of the parameter optimization of the denoising algorithm:
         - Descriptive analysis:  classes of the candidates of C2, statistics of each feature, distributions, pairwise scatter plots and correlation matrices (matplotlib/seaborn and plotly).

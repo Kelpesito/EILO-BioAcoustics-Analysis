@@ -4,8 +4,8 @@ search_features.py
 BAYESIAN SEARCH OF THE PARAMETERS OF THE FEATURES OF THE TRANSIENT REMOVAL FILTER (remove_noise)
 -----------------------------------------------------------------------------------------------
 Sections 5.2.2, 5.3.2 and 5.4.2 of parameter_optimization.ipynb (phase 2, search of the parameters of each group of
-features) with a nested cross-validation: the protocol of src/optimization/feature_search.py (default configuration +
-TPE, choice of the configuration with the highest metric) is run, for one group of features,
+features) with a nested cross-validation: the protocol of src/optimization/features/feature_search.py (default
+configuration + TPE, choice of the configuration with the highest metric) is run, for one group of features,
     - on each of the N_CV_FOLDS = 5 folds of the tuning set (runs fold_1 ... fold_5): search on the training mixtures
       of the fold, and its best configuration (and the default one) evaluated on the validation mixtures of the fold
     - on the whole tuning set (run all): C2' of the group
@@ -66,9 +66,9 @@ from get_features import FEATURES_PATH, configuration
 from run_experiment import load_artifacts, load_clean_signals
 from src.algorithm import remove_noise as rn
 from src.evaluation import evaluation as ev
-from src.optimization import candidate_search as cs
-from src.optimization import feature_score as fsc
-from src.optimization import feature_search as fs
+from src.optimization.candidates import candidate_search as cs
+from src.optimization.features import feature_score as fsc
+from src.optimization.features import feature_search as fs
 from src.optimization.splits import N_CV_FOLDS, load_cv_folds
 
 

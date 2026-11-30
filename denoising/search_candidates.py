@@ -4,7 +4,8 @@ search_candidates.py
 BAYESIAN SEARCH OF THE CANDIDATE GENERATION OF THE TRANSIENT REMOVAL FILTER (remove_noise)
 ------------------------------------------------------------------------------------------
 Sections 4.4 and 4.5 of parameter_optimization.ipynb (phase 1, search and choice of C1) with a nested cross-validation:
-the protocol of src/optimization/candidate_search.py (searches (a) and (b), safeguard (b2) and choice of C1) is run
+the protocol of src/optimization/candidates/candidate_search.py (searches (a) and (b), safeguard (b2) and choice of
+C1) is run
     - on each of the N_CV_FOLDS = 5 folds of the tuning set (runs fold_1 ... fold_5): searches on the training mixtures
       of the fold, and its C1 (and the baseline) evaluated on the validation mixtures of the fold
     - on the whole tuning set (run all): final C1
@@ -58,7 +59,7 @@ from tqdm.auto import tqdm
 from get_candidates import CANDIDATES_PATH, OPTIMIZATION_PATH, run_candidates
 from run_experiment import load_artifacts, load_clean_signals
 from src.evaluation.evaluation import read_results
-from src.optimization import candidate_search as cs
+from src.optimization.candidates import candidate_search as cs
 from src.optimization.splits import N_CV_FOLDS, load_cv_folds, load_split, split_results
 
 
