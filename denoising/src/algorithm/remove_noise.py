@@ -1085,6 +1085,61 @@ def generate_features(signal: np.ndarray, fs: float, levels=None, max_event: flo
     return stages
 
 
+def attenuate(stages: dict, mask_clicks: np.ndarray, click_reference: np.ndarray, fs: float) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Attenuation of the clicks and reconstruction of remove_noise (everything after the click rules of
+    find_click_events):
+    - Gain: in each band, inside the events of the clicks (mask_clicks), the envelope is brought down to G_FAC times
+      the reference of the attenuation: min(1, G_FAC * reference / envelope). Inside a click, the reference is the
+      immediate background (click_reference, see LOCAL_BG in find_click_events); elsewhere, that of the detection
+    - The gain is smoothed with a moving average of GAIN_SMOOTH s (an abrupt gain step leaves tics)
+    - Reconstruction in the MRA domain: sum of the band signals multiplied by their gains, so the signal is only
+      modified where some gain is < 1 (no spreading by the synthesis filters)
+
+    Parameters
+    ----------
+    stages: dict
+        Output of generate_features (or generate_candidates): N, levels, band_sig, envelope and reference
+    mask_clicks: np.ndarray
+        Events of the clicks (bands x samples, padded; output of find_click_events)
+    click_reference: np.ndarray
+        Reference for the attenuation inside the clicks (bands x samples, padded; NaN outside the clicks; output of
+        find_click_events)
+    fs: float
+        Sample frequency
+
+    Returns
+    -------
+    clean: np.ndarray
+        The denoised signal (unpadded, length N)
+    gain: np.ndarray
+        Gain of each band (bands x samples, padded; 1 in the bands not processed)
+    """
+    band_sig, envelope, reference = stages["band_sig"], stages["envelope"], stages["reference"]
+    n_bands, n_tot = envelope.shape
+    l_gain = round(GAIN_SMOOTH*fs)
+    reference_att = np.where(np.isnan(click_reference), reference, click_reference)  # Reference for the attenuation
+
+    gain = np.ones((n_bands, n_tot))
+    for level in stages["levels"]:
+        i = level - 1  # Band row
+        m = mask_clicks[i]
+
+        # Gain: envelope -> min(envelope, G_FAC*reference) inside the mask
+        g = np.ones(n_tot)
+        g[m] = np.minimum(1, G_FAC*reference_att[i, m] / np.maximum(envelope[i, m], EPS))
+        if l_gain > 0:
+            gain[i] = uniform_filter1d(g, l_gain)
+        else:
+            gain[i] = g
+
+    # Reconstruction in the MRA domain: the gain acts on the time-domain band signals,
+    # so the signal is only modified where gain < 1 (no spreading by the synthesis filters)
+    removed_all = (1 - gain)*band_sig            # bands x n_tot
+    clean = (band_sig.sum(axis=0) - removed_all.sum(axis=0))[:stages["N"]]
+    return clean, gain
+
+
 def remove_noise(signal: np.ndarray, fs: float, levels=None, max_event: float | None = MAX_EVENT,
                         split_levels=SPLIT_LEVELS, return_details: bool = False):
     """
@@ -1101,7 +1156,7 @@ def remove_noise(signal: np.ndarray, fs: float, levels=None, max_event: float | 
     - Classification: only the time spans of clicks are attenuated
       (broadband, strong in all bands and narrow; very impulsive and strong in some band; isolated narrow
       transients such as crackles; or aligned across the bands).
-    - Attenuation: inside the events, the envelope of each band is brought down to G_FAC times the
+    - Attenuation (see attenuate): inside the events, the envelope of each band is brought down to G_FAC times the
       background (inside a click, the immediate background if lower than the reference)
     - Reconstruction: sum of the band signals (MRA, see band_signals) multiplied by their gains -> the signal
       only changes where some gain is < 1, and the < 15 Hz component (approximation) is removed
@@ -1145,40 +1200,19 @@ def remove_noise(signal: np.ndarray, fs: float, levels=None, max_event: float | 
     mask_reference, mask_protected = stages["mask_reference"], stages["mask_protected"]
     z, ed, scale, a, w = stages["z"], stages["ed"], stages["scale"], stages["ar_coefficients"], stages["ar_weights"]
     env_signal, ratio, fwhm = stages["env_signal"], stages["ratio"], stages["fwhm"]
-    n_tot = envelope.shape[1]
-    l_gain = round(GAIN_SMOOTH*fs)
-
-    detail_filtered = detail.copy()
-    gain = np.ones((n_bands, n_tot))
 
     # Click-only mode: only the events of clicks are kept (classification of the candidates with the click rules)
     mask_clicks, click_span, click_reference, candidates = find_click_events(
         mask_protected, envelope, ratio, z, env_signal, levels, fs, fwhm, features=stages["features"])
-    reference_att = np.where(np.isnan(click_reference), reference, click_reference)  # Reference for the attenuation
 
-    for level in levels:
-        i = level - 1  # Band row
-        m = mask_clicks[i]
-
-        # Gain: envelope -> min(envelope, G_FAC*reference) inside the mask
-        g = np.ones(n_tot)
-        g[m] = np.minimum(1, G_FAC*reference_att[i, m] / np.maximum(envelope[i, m], EPS))
-        if l_gain > 0:
-            gain[i] = uniform_filter1d(g, l_gain)
-        else:
-            gain[i] = g
-        detail_filtered[i] = detail[i]*gain[i]
-
-    # Reconstruction in the MRA domain: the gain acts on the time-domain band signals,
-    # so the signal is only modified where gain < 1 (no spreading by the synthesis filters)
-    removed_all = (1 - gain)*band_sig            # bands x n_tot
-    clean = (band_sig.sum(axis=0) - removed_all.sum(axis=0))[:N]
+    # Attenuation of the events of the clicks and reconstruction (see attenuate)
+    clean, gain = attenuate(stages, mask_clicks, click_reference, fs)
 
     if not return_details:
         return clean
 
     # Removed component per band (the sum of all bands = original - clean)
-    removed_per_level = removed_all[:, :N]
+    removed_per_level = ((1 - gain)*band_sig)[:, :N]
 
     details = {
         "n_bands": n_bands,

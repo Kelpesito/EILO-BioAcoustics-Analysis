@@ -107,7 +107,7 @@ The optimization is split into 6 phases. Each phase fixes its parameters before 
 | **1** | Candidate generation | `WAVELET`, `K`, `ENV_SMOOTH`, `MASK_DILATION`, `REF_INNER`, `REF_OUTER` (`MAX_EVENT` fixed) | Candidate recall, load, overflow | C1 |
 | **2** | Feature definition | `BG_FACTOR`, `WIDTH_FLOOR_DB`, `EXTEND`, `ISO_WIN`, `Z_WIN`, `AR_ORDER` | Standardized partial ROC-AUC | C2, candidate table and scores |
 | **3** | Rule selection | Rule structure and thresholds | $\hat{S}$ (estimated score) | C3 (final rules and thresholds) |
-| **4** | Attenuation | `G_FAC`, `GAIN_SMOOTH`, `LOCAL_BG` | Score | Optimized version |
+| **4** | Attenuation | `G_FAC`, `GAIN_SMOOTH`, `LOCAL_BG` | $S$ (experiment 1) | C4 (P\*: final parameters) |
 | **5** | Validation | — | S, Q, FP | Comparison and generalization |
 
 ---
@@ -509,7 +509,7 @@ $$
 \bar{q}_k = p_k\cdot \bar{q}_k^{\text{det}} + (1-p_k)\cdot \bar{q}_k^{\text{undet}}
 $$
 
-The term in brackets of $\hat{S}$ is this decomposition with $p_k$ replaced by $\widehat{\text{Det}}_{s,a,c}$, keeping $\bar{q}_k^{\text{det}}$ and $\bar{q}_k^{\text{undet}}$ from the full run. With the detections of the full run, $\hat{S} = S$ exactly. With other rules, $\hat{S}$ is an approximation: it assumes that only the fraction of detected positions changes, but the real $q$ of the cell can also change (e.g. the positions that become detected may be harder to attenuate than those already detected). The real $S$ is computed in [Phase 4](#4️⃣-phase-4--attenuation).
+The term in brackets of $\hat{S}$ is this decomposition with $p_k$ replaced by $\widehat{\text{Det}}_{s,a,c}$, keeping $\bar{q}_k^{\text{det}}$ and $\bar{q}_k^{\text{undet}}$ from the full run. With the detections of the full run, $\hat{S} = S$ exactly. With other rules, $\hat{S}$ is an approximation: it assumes that only the fraction of detected positions changes, but the real $q$ of the cell can also change (e.g. the positions that become detected may be harder to attenuate than those already detected). The real $S$ is computed in the [full run](#36-full-run).
 
 **Aggregated means** (per artifact $\bar{q}_{s,a}$, per SNR $\bar{q}_s$): weighted mean of the detected ($\mathcal{D}$) or undetected ($\mathcal{U}$) mixtures, each one with its weight in $Q$:
 
@@ -721,10 +721,42 @@ Run of the filter on the tuning set with C3 ([run_experiment.py](run_experiment.
 
 ### 4️⃣ Phase 4 — Attenuation
 
-- **Optimization of:** `G_FAC`, `GAIN_SMOOTH`, `LOCAL_BG`.
-- **Metric:** Score.
+- **Goal:** attenuate the detected artifacts as much as possible without removing the signal under them. In the [full run of C3](#36-full-run), many of the new detections are only partly attenuated (median local RMS error of the detected artifacts: 21.9 % at −10 dB and 15.6 % at −5 dB).
+- **Optimization of:** `G_FAC`, `GAIN_SMOOTH`, `LOCAL_BG` (see [7️⃣ Attenuation and reconstruction](README.md#7️⃣-attenuation-and-reconstruction)); the rest of the parameters are those of C3.
+- **Metric:** $S$ ($\lambda = 0.21$), measured: each configuration is a run of experiment 1 (`remove_noise` on every mixture), not an estimate as $\hat{S}$.
 
-**Output:** the optimized version.
+The attenuation changes neither the candidates, nor their features, nor the click rules: the detection and the false positives are those of C3 with every configuration ($FP$ is constant), so $S$ only changes through the quality $q$ of the detected artifacts.
+
+| Parameter | C3 | Search range | Effect |
+|:----------|:--:|:------------:|:-------|
+| `G_FAC`       | 1.5   | [0, 5]       | Level (times the reference) to which the events of the clicks are brought down: 0 removes them, ~`K` (5.5) almost does not attenuate |
+| `GAIN_SMOOTH` | 5 ms  | [0, 50] ms   | Moving average of the gain (0: no smoothing; an abrupt step leaves tics) |
+| `LOCAL_BG`    | 50 ms | [0, 500] ms  | Window of the immediate background, reference of the attenuation inside the clicks (0: the reference of the detection) |
+
+All three in linear scale.
+
+> **Limits of $S$ for the attenuation:** $q = 1$ as soon as $\text{SNR}^{\text{out}} \geq 0$ dB, so removing the artifact together with the signal under it (a gap, e.g. `G_FAC` = 0) is not penalized while the gap is not much longer than the artifact; and the damage of the attenuation on the false positives is not in $S$ (only their number). Hence the diagnostics below.
+
+**Procedure** ([search_attenuation.py](search_attenuation.py)):
+
+1. **Search:** Bayesian optimization (Optuna TPE, multivariate) maximizing $S$, 100 configurations per run. The first one is the attenuation of C3; 10 configurations (C3 + 9 random) before TPE starts. Each configuration is a run of experiment 1 on the training mixtures of the run and their controls.
+2. **Cross-validation:** 5-fold nested cross-validation (folds of phase 1) → 5 configurations + 5 values of $S$ on validation, compared with C3 (scores of its full run).
+3. **Choice:** the configuration with the highest $S$; that of the run on the whole tuning set is **C4**.
+
+> **Check:** the first configuration (C3) gives the $S$ of the full run of C3 (0.9151 on the whole tuning set).
+
+**Diagnostics** of each configuration:
+
+- $Q_s$ at each SNR.
+- Median local RMS error of the detected artifacts at each SNR (`err_rms_max_loc_out`: > 0 residue of the artifact, < 0 over-attenuation).
+- Median NMSE out of the zone of the artifact of the mixtures with false positives, and of the controls (damage of the false positives).
+
+**Outputs:**
+
+- History of the search of each run.
+- $S$ vs value of each parameter.
+- Nested cross-validation: best − C3 on the training and validation mixtures of each fold, optimism, and mean ± SD over the folds; stability of the parameters across the folds.
+- **C4:** C3 with the attenuation of C4. These are the final parameters, **P\***, validated in [Phase 5](#5️⃣-phase-5--validation).
 
 ---
 

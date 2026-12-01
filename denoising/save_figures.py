@@ -15,9 +15,11 @@ Requires:
         Metrics of each mixture (run_experiment.py -c <config>). Experiment 2 also needs experiment_1.csv of the same
         configuration (experiment_comparison)
     denoising/results/optimization/candidates/search/all.json, .../features/search/<group>/all.json
-        C1 and C2' (only for the configurations C1, C2 and C3: the figures show REF_INNER and REF_OUTER)
+        C1 and C2' (only for the configurations C1, C2, C3 and C4: the figures show REF_INNER and REF_OUTER)
     denoising/results/optimization/thresholds/grid/all.json
-        Click rules of C3 (grid_thresholds.py), only for the configuration C3
+        Click rules of C3 (grid_thresholds.py), only for the configurations C3 and C4
+    denoising/results/optimization/attenuation/all.json
+        Attenuation of C4 (search_attenuation.py), only for the configuration C4
 
 Generates:
     denoising/results/figures/{config}/experiment_{1, 2}/{name}.{png, svg, html}
@@ -25,7 +27,7 @@ Generates:
 
 Execution:
     python denoising/save_figures.py [-c <config>] [-e <experiment> ...] [-f <figure> ...] [-s <scale>]
-        -c, --config: baseline, C1, C2 or C3 (default: baseline)
+        -c, --config: baseline, C1, C2, C3 or C4 (default: baseline)
         - experiment: 1, 2 or both (default: 1 2)
         -f, --figures: names of the figures to save (default: all the figures of each experiment)
         -s, --scale: scale factor of the .png images (default: 5)
@@ -44,7 +46,7 @@ def main():
     parser = argparse.ArgumentParser(description="Save the figures of the evaluation experiments of the transient "
                                                  "removal filter (.png, .svg and .html)")
     parser.add_argument("-c", "--config", choices=CONFIGS, default="baseline",
-                        help="Configuration of the constants of remove_noise of the results: baseline, C1, C2 or C3 "
+                        help="Configuration of the constants of remove_noise of the results: baseline, C1, C2, C3 or C4 "
                              "(default: baseline)")
     parser.add_argument("-e", "--experiment", nargs="+", type=int, choices=sorted(FIGURES), default=sorted(FIGURES),
                         help="Experiment(s) whose figures are saved: 1, 2 or both (default: 1 2)")

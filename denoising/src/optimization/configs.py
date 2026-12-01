@@ -11,6 +11,9 @@ get_features.py (option -c):
                 results/optimization/features/search/{width, isolation, impulsiveness}/all.json, search_features.py)
     C3          C2 + click rules chosen in phase 3 (RULES: best point of the grid of the whole tuning set,
                 results/optimization/thresholds/grid/all.json, grid_thresholds.py)
+    C4          C3 + parameters of the attenuation chosen in phase 4 (G_FAC, GAIN_SMOOTH, LOCAL_BG: best configuration of
+                the Bayesian search of the whole tuning set, results/optimization/attenuation/all.json,
+                search_attenuation.py)
 """
 
 import json
@@ -24,8 +27,9 @@ C1_FILE = OPTIMIZATION_PATH / "candidates" / "search" / "all.json"  # C1 of the 
 FEATURE_SEARCH_PATH = OPTIMIZATION_PATH / "features" / "search"  # + /<group>/all.json: C2' of each group
 FEATURE_GROUPS = ["width", "isolation", "impulsiveness"]
 C3_FILE = OPTIMIZATION_PATH / "thresholds" / "grid" / "all.json"  # Click rules of C3 (best point of the whole tuning set)
+C4_FILE = OPTIMIZATION_PATH / "attenuation" / "all.json"  # Attenuation of C4 (best configuration of the whole tuning set)
 
-CONFIGS = ["baseline", "C1", "C2", "C3"]
+CONFIGS = ["baseline", "C1", "C2", "C3", "C4"]
 
 
 def configuration(config: str) -> dict:
@@ -36,12 +40,12 @@ def configuration(config: str) -> dict:
     Parameters
     ----------
     config: str
-        baseline, C1, C2 or C3
+        baseline, C1, C2, C3 or C4
 
     Returns
     -------
     params: dict
-        Name of the constant -> value (C3: RULES, the click rules, see remove_noise.RULES)
+        Name of the constant -> value (C3 and C4: RULES, the click rules, see remove_noise.RULES)
     """
     if config not in CONFIGS:
         raise ValueError(f"Unknown configuration {config} (available: {CONFIGS})")
@@ -63,4 +67,9 @@ def configuration(config: str) -> dict:
     if not C3_FILE.exists():  # C3 = C2 + the click rules of phase 3
         raise FileNotFoundError(f"{C3_FILE} not found (run grid_thresholds.py --runs all)")
     rules, _ = tsearch.params_rules(json.loads(C3_FILE.read_text(encoding="utf-8"))["params"])  # Border rule: Z_EDGE
-    return {**params, "RULES": rules}
+    params = {**params, "RULES": rules}
+    if config == "C3":
+        return params
+    if not C4_FILE.exists():  # C4 = C3 + the attenuation of phase 4
+        raise FileNotFoundError(f"{C4_FILE} not found (run search_attenuation.py --runs all)")
+    return {**params, **json.loads(C4_FILE.read_text(encoding="utf-8"))["best"]["params"]}

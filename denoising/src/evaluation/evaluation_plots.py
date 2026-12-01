@@ -5120,7 +5120,7 @@ def save_figures(experiment: int, config: str = DEFAULT_CONFIG, names: list[str]
     experiment: int
         Experiment: 1 (single artifact) or 2 (several artifacts + idempotence)
     config: str
-        Configuration of the constants of remove_noise of the results: baseline, C1, C2 or C3 (src/optimization/configs.py)
+        Configuration of the constants of remove_noise of the results: baseline, C1, C2, C3 or C4 (src/optimization/configs.py)
     names: list of str or None
         Figures to save (keys of FIGURES[experiment]). None -> all of them
     scale: float

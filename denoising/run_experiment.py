@@ -14,11 +14,13 @@ Requires:
     denoising/audio/{id}.wav
         The 38 clean signals and the 32 fragments the artifacts are cut from
     denoising/results/optimization/candidates/search/all.json
-        C1 (search_candidates.py), only for the configurations C1, C2 and C3
+        C1 (search_candidates.py), only for the configurations C1, C2, C3 and C4
     denoising/results/optimization/features/search/{width, isolation, impulsiveness}/all.json
-        C2' (search_features.py), only for the configurations C2 and C3
+        C2' (search_features.py), only for the configurations C2, C3 and C4
     denoising/results/optimization/thresholds/grid/all.json
-        Click rules of C3 (grid_thresholds.py), only for the configuration C3
+        Click rules of C3 (grid_thresholds.py), only for the configurations C3 and C4
+    denoising/results/optimization/attenuation/all.json
+        Attenuation of C4 (search_attenuation.py), only for the configuration C4
 
 Generates:
     denoising/results/experiments/{config}/experiment_{1, 2}.csv
@@ -27,7 +29,7 @@ Generates:
 Execution:
     python denoising/run_experiment.py -e <experiment> [-c <config>] [-p <processes>]
         - experiment: 1 or 2
-        -c, --config: baseline (default constants of remove_noise), C1, C2 or C3 (default: baseline)
+        -c, --config: baseline (default constants of remove_noise), C1, C2, C3 or C4 (default: baseline)
         -p, --processes: number of worker processes (default: as many as CPU cores)
 """
 
@@ -334,7 +336,7 @@ def main():
     parser.add_argument("-e", "--experiment", required=True, type=int, choices=[1, 2],
                         help="Experiment to run: 1 (single artifact) or 2 (several artifacts + idempotence)")
     parser.add_argument("-c", "--config", choices=CONFIGS, default="baseline",
-                        help="Configuration of the constants of remove_noise: baseline, C1, C2 or C3 "
+                        help="Configuration of the constants of remove_noise: baseline, C1, C2, C3 or C4 "
                              "(default: baseline)")
     parser.add_argument("-p", "--processes", type=int, default=None,
                         help="Number of worker processes (default: as many as CPU cores)")
