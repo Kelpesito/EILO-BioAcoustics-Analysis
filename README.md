@@ -144,6 +144,13 @@ EILO-BioAcoustics-Analysis/
 ---
 
 ## 📝 Changelog
+- **v2.3.17**
+    - Phase 3 (rule selection) of the parameter optimization of the denoising algorithm: done.
+        - Full run with C3.
+        - Updated `denoising/parameter_optimization.ipynb`:
+            - 6.6: importance of each condition and of each case of C3.
+            - 6.7. Full run: scores of the baseline, C2 and C3, transitions of the detection, check of the candidate table and Ŝ vs S.
+
 - **v2.3.16**
     - Updated `denoising/PARAMETER_OPTIMIZATION.md`.
     - Phase 3 (rule selection) of the parameter optimization of the denoising algorithm:

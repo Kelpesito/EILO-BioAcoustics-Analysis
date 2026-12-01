@@ -690,9 +690,32 @@ $$
 - **Against C2 on validation:** +0.004 ± 0.007, not significant (fold 1: −0.020; fold 4: +0.025).
 - **Choice:** a first version chose the deepest point of the region within 1 SE ("stable" point); it was worse than T1 on validation in every fold (−0.008 ± 0.003): the region is long along the directions where $\hat{S}$ barely changes, so its center is not where $\hat{S}$ is most stable.
 
+**Importance of each condition of C3** (as [3.3](#33-importance-of-each-condition); validation: each fold with its best point):
+
+| Condition | $\Delta\hat{S}$ | $\Delta\hat{S}$ (validation) | Unique rejections (artifacts / rest) |
+|:----------|:--:|:--:|:--:|
+| Broadband click: `r_med` ≥ | −0.046 | −0.053 ± 0.040 | 1819 / 7633 |
+| Impulsive click: `z_max` ≥ (the whole case) | −0.017 | −0.016 ± 0.003 | — |
+| Broadband click: `bands` ≥ | −0.007 | −0.005 ± 0.013 | 563 / 918 |
+
+- **Every condition matters**, on the whole tuning set and on validation: none is redundant or switched off, unlike T1, and the thresholds of the folds are close to those of C3.
+- **Both cases detect on their own:** the impulsive click 1939 mixtures that the broadband one does not (and 237 false positives of its own), the broadband click 627.
+
 #### 3.6. Full run
 
 Run of the filter on the tuning set with C3 ([run_experiment.py](run_experiment.py) `-e 1 -c C3`; the click rules are set by `RULES` of `remove_noise`): $S$, $Q$ and $FP$ of the baseline, C2 and C3, and check of $\hat{S}$ of C3 (0.9181) against its measured $S$.
+
+| | $S$ | $Q$ | $FP$ | SNR at 50 % detection | NMSE of the controls (median) |
+|:--|:--:|:--:|:--:|:--:|:--:|
+| **Baseline** | 0.8987 | 0.9176 | 0.090 | −7.2 dB | −53.8 dB |
+| **C2** | 0.9089 | 0.9197 | 0.052 | −9.4 dB | −57.2 dB |
+| **C3** | 0.9151 | 0.9214 | 0.030 | −7.0 dB | −59.1 dB |
+
+- **C3 improves C2:** $S$ +0.006 (+0.016 over the baseline), mostly through fewer false positives (0.052 → 0.030; Wheeze 0.083 → 0.003, Stridor stays at 0.136) and more detections between −10 and 10 dB (−5 dB: 0.23 → 0.42).
+- **Check:** the candidate table of C2 classified with the rules of C3 gives the detection and the false positives of the full run in 100 % of the mixtures and controls, so $\widehat{FP} = FP$ and the detection of $\hat{S}$ are exact.
+- **$\hat{S}$ vs $S$:** $S$ = 0.9151 < $\hat{S}$ = 0.9181 (−0.003), all in $Q$ (−0.018 at −10 dB, −0.011 at −5 dB): the mixtures that C3 detects and C2 did not are attenuated worse than the detected positions of their cell in C2 (those used by $\hat{S}$, see [Decomposition of the quality](#decomposition-of-the-quality)). Between 0 and 20 dB, $S$ is slightly above $\hat{S}$.
+- **Transitions C2 → C3:** 2982 mixtures gained ($q$ 0.870 → 0.929) and 842 lost (0.929 → 0.773); the mixtures detected by both keep the same $q$.
+- **Attenuation:** the local RMS error of the detected artifacts at −10 and −5 dB is higher with C3 (median 21.9 % and 15.6 %; C2: 5.3 % and ~0 %): many of the new detections are only partly attenuated ([Phase 4](#4️⃣-phase-4--attenuation)).
 
 ---
 
@@ -731,6 +754,6 @@ Run of the filter on the tuning set with C3 ([run_experiment.py](run_experiment.
 - [x] **Phase 0** — Preparation
 - [x] **Phase 1** — Candidate generation
 - [x] **Phase 2** — Feature definition
-- [ ] **Phase 3** — Rule selection
+- [x] **Phase 3** — Rule selection
 - [ ] **Phase 4** — Attenuation
 - [ ] **Phase 5** — Validation

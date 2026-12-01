@@ -213,7 +213,7 @@ A candidate is a **click** (attenuated) if it meets **all the conditions of any*
 
 - **Border rule:** a candidate closer than 10 ms to a border (`EDGE_CLICK`) is only a click if also `z_max` > 20 (`Z_EDGE`): its real duration is unknown (e.g. an adventitious sound cut by the annotation).
 - All the other candidates (heart sounds, bursts of adventitious sounds, breathing, …) are **kept**.
-- These are the rules of the current version (v4, `RULES = None`). `RULES` sets other rules on the same features, as a dict case → list of conditions (feature, operator, threshold); the border rule is always applied. E.g. **C3**, the rules chosen by the [parameter optimization](PARAMETER_OPTIMIZATION.md#35-final-thresholds) (configuration `C3`, pending its full run):
+- These are the rules of the current version (v4, `RULES = None`). `RULES` sets other rules on the same features, as a dict case → list of conditions (feature, operator, threshold); the border rule is always applied. E.g. **C3**, the rules chosen by the [parameter optimization](PARAMETER_OPTIMIZATION.md#35-final-thresholds) (configuration `C3`; on the tuning set, $S$ = 0.9151 vs 0.9089 with the current rules, not yet validated on the test set):
 
   | Rule | Conditions |
   |:-----|:-----------|
@@ -713,8 +713,16 @@ Optimization of the parameters of the algorithm, following [PARAMETER_OPTIMIZATI
     - **6.3. Provisional optimization** ([script 9](#9️⃣-search-of-the-thresholds--search_thresholdspy)): estimated score $\hat{S}$ (detections recomputed from the candidate table, quality of each cell from the full run; $\hat{S} = S$ with the rules of C2), Bayesian search of the 23 thresholds and nested cross-validation. Summary (T0 = best set of the whole tuning set, % of the candidates that meet each condition; $\hat{S}$ of C2, the start set and T0) and figures: history, $\hat{S}$ vs value of each threshold, cross-validation and stability. T0 improves $\hat{S}$ from 0.9089 to 0.9163 on the tuning set, but not on validation (best − C2: −0.006 ± 0.013): $\hat{Q}$ generalizes (+0.009), the false positives do not (+0.072); unstable thresholds.
     - **6.4. Importance of each condition** (on T0): ablation ($\Delta\hat{S}$ without the condition, whole tuning set and validation of the folds), unique rejections, stability of the threshold over the folds, and detections, false positives and ablation of each case. The isolated transient makes 86 % of the detections alone and all the false positives; only 4 conditions matter (vetoes of false positives: isolated transient `bands` ≥ and `misalign` ≤, impulsive `r_med` ≥, aligned `width_max` ≥).
     - **6.5. Backward pruning** ([script 10](#-backward-pruning--prune_thresholdspy)): $\hat{S}$ of each step, T\* (best step) and **T1** (paired 1-SE rule), rules of T1 and the thresholds of each fold, importance of its conditions; figures: pruning curve, structure of each step, importance of each condition and of each case of T1 (as 6.4). No structure improves C2 on validation (T\*: +0.006 ± 0.006; T1: −0.000 ± 0.008); T1 has 9 conditions, 4 of them (almost) switched off, and only the broadband and impulsive clicks detect anything alone.
-    - **6.6. Final thresholds** ([script 11](#1️⃣1️⃣-final-thresholds--grid_thresholdspy)): grid of the 3 thresholds of T1 reduced, best point of each run, $\hat{S}$ of C2, T1 and the best point on training and validation; figures: profiles of $\hat{S}$, landscape of $\hat{S}$ (one panel per `bands`, with the region within 1 SE) and nested cross-validation. **C3:** `bands` ≥ 3 and `r_med` ≥ 12.8 (broadband), `z_max` ≥ 6.92 (impulsive); $\hat{S}$ = 0.9181 (T1: 0.9180), validation − C2 +0.004 ± 0.007.
-    - **6.7** (pending): full run of C3, compared with the baseline and C2.
+    - **6.6. Final thresholds** ([script 11](#1️⃣1️⃣-final-thresholds--grid_thresholdspy)): grid of the 3 thresholds of T1 reduced, best point of each run, $\hat{S}$ of C2, T1 and the best point on training and validation; figures: profiles of $\hat{S}$, landscape of $\hat{S}$ (one panel per `bands`, with the region within 1 SE) and nested cross-validation; importance of each condition and of each case of C3 (as 6.4). **C3:** `bands` ≥ 3 and `r_med` ≥ 12.8 (broadband), `z_max` ≥ 6.92 (impulsive); $\hat{S}$ = 0.9181 (T1: 0.9180), validation − C2 +0.004 ± 0.007. Its 3 conditions matter (`r_med` ≥ most: $\Delta\hat{S}$ −0.046 without it) and both cases detect on their own.
+    - **6.7. Full run** (`run_experiment.py -e 1 -c C3`): scores of the baseline, C2 and C3 (as 5.6), transitions of the detection C2 → C3, check of the candidate table and $\hat{S}$ vs $S$:
+
+      | | $S$ | $Q$ | $FP$ | SNR at 50 % detection |
+      |:--|:--:|:--:|:--:|:--:|
+      | **Baseline** | 0.8987 | 0.9176 | 0.090 | −7.2 dB |
+      | **C2** | 0.9089 | 0.9197 | 0.052 | −9.4 dB |
+      | **C3** | 0.9151 | 0.9214 | 0.030 | −7.0 dB |
+
+      Fewer false positives (Wheeze 0.083 → 0.003) and more detections between −10 and 10 dB. The candidate table of C2 with the rules of C3 reproduces the detection and the false positives of the full run (100 %); $S$ is 0.003 below $\hat{S}$, all in $Q$ at −10 and −5 dB: the new detections are attenuated worse than those of C2 (local RMS error of the detected artifacts: 21.9 % and 15.6 % vs 5.3 % and ~0 %).
 
     Each section of phase 3 from 6.5 on runs with only the imports cell.
 7. **Phase 4 — Attenuation.**
