@@ -40,8 +40,8 @@ Execution:
     python denoising/search_thresholds.py [--runs <run> ...] [--trials <n>] [--startup <n>] [--seed <n>]
         --runs: folds 1-5 and/or all (whole tuning set) (default: 1 2 3 4 5 all). The runs are independent: they can
                 be launched in separate jobs at the same time
-        --trials: sets of thresholds evaluated per run, the start one included (default: 2000)
-        --startup: random sets before TPE starts (default: 100)
+        --trials: sets of thresholds evaluated per run, the start one included (default: 500)
+        --startup: random sets before TPE starts (default: 50)
         --seed: seed of the sampler (default: 42)
 """
 

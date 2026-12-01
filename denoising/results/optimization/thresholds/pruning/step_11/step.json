@@ -1,0 +1,75 @@
+{
+  "step": 11,
+  "structure": [
+    [
+      "broadband",
+      "bands",
+      ">="
+    ],
+    [
+      "broadband",
+      "r_med",
+      ">="
+    ],
+    [
+      "broadband",
+      "z_max",
+      ">="
+    ],
+    [
+      "impulsive",
+      "z_max",
+      ">="
+    ],
+    [
+      "impulsive",
+      "isolation",
+      "<="
+    ],
+    [
+      "impulsive",
+      "width_max",
+      "<="
+    ],
+    [
+      "transient",
+      "isolation",
+      ">="
+    ],
+    [
+      "transient",
+      "r_med",
+      ">="
+    ],
+    [
+      "transient",
+      "width_med",
+      "<="
+    ],
+    [
+      "transient",
+      "misalign",
+      "<="
+    ],
+    [
+      "aligned",
+      "misalign",
+      "<="
+    ],
+    [
+      "aligned",
+      "z_max",
+      ">="
+    ]
+  ],
+  "removed": "transient:misalign",
+  "importance_criterion": "validation",
+  "removed_importance": {
+    "dS_val": 4.921559345933968e-05,
+    "dS_val_sd": 0.00011004941252807755,
+    "dS_all": 0.0,
+    "dQ_all": 0.0,
+    "dFP_all": 0.0,
+    "strictness_mean": 0.48291168817666347
+  }
+}

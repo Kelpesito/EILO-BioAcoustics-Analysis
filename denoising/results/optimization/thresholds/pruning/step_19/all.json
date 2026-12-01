@@ -1,0 +1,159 @@
+{
+  "step": 19,
+  "run": "all",
+  "config": "C2",
+  "lam": 0.21,
+  "n_trials": 500,
+  "structure": [
+    [
+      "transient",
+      "isolation",
+      ">="
+    ],
+    [
+      "transient",
+      "r_med",
+      ">="
+    ],
+    [
+      "aligned",
+      "misalign",
+      "<="
+    ],
+    [
+      "aligned",
+      "z_max",
+      ">="
+    ]
+  ],
+  "start_params": {
+    "transient:isolation": 0.12702524653695665,
+    "transient:r_med": 17.08218851518669,
+    "aligned:misalign": 0.7124849283918261,
+    "aligned:z_max": 6.772521790764513
+  },
+  "best": {
+    "trial": 360,
+    "start": false,
+    "params": {
+      "transient:isolation": 2.5842549178213208,
+      "transient:r_med": 13.688193943918524,
+      "aligned:misalign": 3.921758785015928,
+      "aligned:z_max": 6.911684696428782
+    }
+  },
+  "train": {
+    "best": {
+      "S": 0.915718665026998,
+      "Q": 0.9227475255967131,
+      "FP": 0.03347076461769114,
+      "detection": 0.4519490254872567,
+      "click_candidates": 12977
+    },
+    "start": {
+      "S": 0.9144577619677591,
+      "Q": 0.9214708804085386,
+      "FP": 0.03339580209895051,
+      "detection": 0.49021739130434816,
+      "click_candidates": 13991
+    },
+    "v4": {
+      "S": 0.9088609851097486,
+      "Q": 0.919715183010798,
+      "FP": 0.05168665667166416,
+      "detection": 0.3612912293853071,
+      "click_candidates": 11013
+    }
+  },
+  "validation": null,
+  "importance": {
+    "train": [
+      {
+        "condition": "transient:isolation",
+        "case": "transient",
+        "feature": "isolation",
+        "op": ">=",
+        "threshold": 2.5842549178213208,
+        "strictness": 0.6030838378515262,
+        "main": true,
+        "last": false,
+        "removable": false,
+        "S": 0.9114637341943035,
+        "Q": 0.9236874973127442,
+        "FP": 0.05820839580209893,
+        "detection": 0.5324775112443784,
+        "click_candidates": 15807,
+        "dS": -0.004254930832694459,
+        "dQ": 0.0009399717160311072,
+        "dFP": 0.02473763118440779,
+        "d_detection": 0.08052848575712168,
+        "d_click_candidates": 2830
+      },
+      {
+        "condition": "transient:r_med",
+        "case": "transient",
+        "feature": "r_med",
+        "op": ">=",
+        "threshold": 13.688193943918524,
+        "strictness": 0.23889290465629473,
+        "main": false,
+        "last": false,
+        "removable": true,
+        "S": 0.8236064159516165,
+        "Q": 0.9350449466862493,
+        "FP": 0.5306596701649176,
+        "detection": 0.5593047226386817,
+        "click_candidates": 29212,
+        "dS": -0.0921122490753814,
+        "dQ": 0.012297421089536131,
+        "dFP": 0.4971889055472264,
+        "d_detection": 0.10735569715142501,
+        "d_click_candidates": 16235
+      },
+      {
+        "condition": "aligned:misalign",
+        "case": "aligned",
+        "feature": "misalign",
+        "op": "<=",
+        "threshold": 3.921758785015928,
+        "strictness": 0.28695294817892225,
+        "main": true,
+        "last": false,
+        "removable": false,
+        "S": 0.915718665026998,
+        "Q": 0.9227475255967131,
+        "FP": 0.03347076461769114,
+        "detection": 0.4519490254872567,
+        "click_candidates": 12977,
+        "dS": 0.0,
+        "dQ": 0.0,
+        "dFP": 0.0,
+        "d_detection": 0.0,
+        "d_click_candidates": 0
+      },
+      {
+        "condition": "aligned:z_max",
+        "case": "aligned",
+        "feature": "z_max",
+        "op": ">=",
+        "threshold": 6.911684696428782,
+        "strictness": 0.5048083754062607,
+        "main": false,
+        "last": false,
+        "removable": true,
+        "S": 0.6910545859851739,
+        "Q": 0.9388927606478424,
+        "FP": 1.1801817841079456,
+        "detection": 0.8214017991004494,
+        "click_candidates": 54684,
+        "dS": -0.22466407904182406,
+        "dQ": 0.016145235051129303,
+        "dFP": 1.1467110194902546,
+        "d_detection": 0.36945277361319273,
+        "d_click_candidates": 41707
+      }
+    ],
+    "validation": null
+  },
+  "minutes": 0.04274928569793701
+}

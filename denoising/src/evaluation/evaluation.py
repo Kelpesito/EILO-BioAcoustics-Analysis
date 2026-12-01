@@ -426,7 +426,7 @@ def _tuples_to_json(df: pd.DataFrame) -> pd.DataFrame:
 def experiment_file(experiment: int, config: str = DEFAULT_CONFIG) -> str:
     """
     Results .csv of an experiment run with a configuration of the constants of remove_noise (baseline: default
-    constants; C1, C2: see src/optimization/configs.py), relative to RESULTS_DIR: <config>/experiment_<experiment>.csv
+    constants; C1, C2, C3: see src/optimization/configs.py), relative to RESULTS_DIR: <config>/experiment_<experiment>.csv
     """
     return f"{config}/experiment_{experiment}.csv"
 

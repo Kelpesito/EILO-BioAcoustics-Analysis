@@ -18,6 +18,10 @@ Protocol (one run = one fold, or the whole tuning set):
     - The first set of thresholds (start) is that of v4 for the conditions that v4 also has (same feature and
       direction), the others switched off; then TPE (multivariate) maximizes Ŝ on the training mixtures
     - Choice: the set of thresholds with the highest Ŝ
+
+Structure of a set of thresholds: the conditions of its keys (<case>:<feature>). By default, every condition of
+RULE_CONDITIONS; the backward pruning (prune_thresholds.py, threshold_importance.py) searches reduced structures,
+given by the keys of its start set (run_search(start=...)). A case without any condition in the structure is removed.
 """
 
 import warnings
@@ -84,6 +88,12 @@ def conditions() -> list[tuple[str, str, str]]:
     return [(case, feature, op) for case in CASES for feature, op in RULE_CONDITIONS[case].items()]
 
 
+def structure_of(params) -> list[tuple[str, str, str]]:
+    """Conditions of a set of thresholds (or of any collection of names <case>:<feature>), in the order of
+    conditions()"""
+    return [(case, feature, op) for case, feature, op in conditions() if param_name(case, feature) in params]
+
+
 def border_rule() -> tuple:
     """Border rule (fixed, that of v4): (feature, operator, threshold)"""
     return v4_rules()[1]
@@ -95,10 +105,11 @@ def off_value(feature: str, op: str) -> float:
     return low if op == ">=" else high
 
 
-def suggest_params(trial: optuna.Trial) -> dict:
-    """Thresholds of a trial: <case>:<feature> -> threshold (widths in s)"""
+def suggest_params(trial: optuna.Trial, structure: list[tuple[str, str, str]] | None = None) -> dict:
+    """Thresholds of a trial: <case>:<feature> -> threshold (widths in s), for the conditions of structure (None ->
+    every condition)"""
     params = {}
-    for case, feature, op in conditions():
+    for case, feature, op in conditions() if structure is None else structure:
         low, high, log, integer = RANGES[(feature, op)]
         name = param_name(case, feature)
         params[name] = (trial.suggest_int(name, low, high, log=log) if integer else
@@ -107,17 +118,20 @@ def suggest_params(trial: optuna.Trial) -> dict:
 
 
 def trial_params(trial: FrozenTrial) -> dict:
-    """Thresholds of an evaluated trial"""
-    return {param_name(case, feature): trial.params[param_name(case, feature)] for case, feature, _ in conditions()}
+    """Thresholds of an evaluated trial (those of its structure)"""
+    return {param_name(case, feature): trial.params[param_name(case, feature)]
+            for case, feature, _ in structure_of(trial.params)}
 
 
 def params_rules(params: dict) -> tuple[dict, tuple]:
     """
     Rules of a set of thresholds, in the format of threshold_score (v4_rules): case -> [(feature, op, threshold)], and
-    the border rule (fixed, border_rule). The conditions switched off are left out.
+    the border rule (fixed, border_rule). The conditions switched off are left out (a case with all its conditions
+    switched off is met by every candidate); a case without any condition in params (structure_of) is removed.
     """
-    rules = {case: [] for case in CASES}
-    for case, feature, op in conditions():
+    structure = structure_of(params)
+    rules = {case: [] for case in CASES if any(c == case for c, _, _ in structure)}
+    for case, feature, op in structure:
         threshold = params[param_name(case, feature)]
         if threshold != off_value(feature, op):
             rules[case].append((feature, op, threshold))
@@ -143,11 +157,13 @@ def start_params() -> dict:
 
 
 def format_params(params: dict) -> str:
-    """Set of thresholds as text, one line per case (widths in ms; conditions switched off: off) and the border rule"""
+    """Set of thresholds as text, one line per case of its structure (widths in ms; conditions switched off: off) and
+    the border rule"""
     lines = []
+    structure = structure_of(params)
     for case in CASES:
         items = []
-        for c, feature, op in conditions():
+        for c, feature, op in structure:
             if c != case:
                 continue
             value = params[param_name(case, feature)]
@@ -158,7 +174,8 @@ def format_params(params: dict) -> str:
             else:
                 text = f"{value:.3g}"
             items.append(f"{feature} {OP_SYMBOL[op]} {text}")
-        lines.append(f"{case}: {', '.join(items)}")
+        if items:  # Cases removed from the structure are not shown
+            lines.append(f"{case}: {', '.join(items)}")
     feature, op, threshold = border_rule()
     lines.append(f"border (fixed): {feature} {OP_SYMBOL[op]} {threshold:g}")
     return "\n".join(lines)
@@ -173,9 +190,9 @@ def completed_trials(study: optuna.Study) -> list[FrozenTrial]:
     return study.get_trials(deepcopy=False, states=[TrialState.COMPLETE])
 
 
-def run_search(evaluate: Callable[[dict], dict], storage: str, n_trials: int = N_TRIALS,
+def run_search(evaluate: Callable[[dict], dict], storage: str | None, n_trials: int = N_TRIALS,
                n_startup_trials: int = N_STARTUP_TRIALS, seed: int = RANDOM_STATE,
-               on_trial: Callable | None = None) -> dict:
+               on_trial: Callable | None = None, start: dict | None = None) -> dict:
     """
     Search of one run (a fold, or the whole tuning set) and choice of the best set of thresholds. The study is saved in
     storage (study "search"), so an interrupted run continues where it stopped.
@@ -185,8 +202,11 @@ def run_search(evaluate: Callable[[dict], dict], storage: str, n_trials: int = N
     evaluate: callable
         evaluate(params) -> dict with the metrics of threshold_score.estimated_score (S, Q, FP, detection,
         click_candidates) of the rules of params (params_rules) on the training mixtures of the run
-    storage: str
-        Optuna storage, e.g. "sqlite:///.../fold_1.db"
+    storage: str or None
+        Optuna storage, e.g. "sqlite:///.../fold_1.db". None -> in memory (the run cannot be resumed)
+    start: dict or None
+        First set of thresholds evaluated. Its keys set the structure of the search (structure_of): only those
+        conditions are searched. None -> start_params() (every condition)
     n_trials: int
         Sets of thresholds evaluated (the start one included)
     n_startup_trials: int
@@ -200,9 +220,11 @@ def run_search(evaluate: Callable[[dict], dict], storage: str, n_trials: int = N
     -------
     result: dict
         - best: FrozenTrial with the highest Ŝ
-        - start: FrozenTrial of the start set (start_params)
+        - start: FrozenTrial of the start set (start)
         - trials: every evaluated set, list of FrozenTrial
     """
+    start = start_params() if start is None else start
+    structure = structure_of(start)
     optuna.logging.set_verbosity(optuna.logging.WARNING)
     with warnings.catch_warnings():  # multivariate TPE: ExperimentalWarning
         warnings.simplefilter("ignore", optuna.exceptions.ExperimentalWarning)
@@ -210,10 +232,10 @@ def run_search(evaluate: Callable[[dict], dict], storage: str, n_trials: int = N
     study = optuna.create_study(study_name="search", storage=storage, direction="maximize", sampler=sampler,
                                 load_if_exists=True)
     if not study.get_trials(deepcopy=False):  # First set: the start one
-        study.enqueue_trial(start_params(), user_attrs={"start": True})
+        study.enqueue_trial(start, user_attrs={"start": True})
 
     def objective(trial):
-        metrics = evaluate(suggest_params(trial))
+        metrics = evaluate(suggest_params(trial, structure))
         for name, value in metrics.items():
             trial.set_user_attr(name, value)
         return metrics["S"]

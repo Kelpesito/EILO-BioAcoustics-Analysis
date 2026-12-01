@@ -37,6 +37,8 @@ Development of the **transient removal filter** of **EILO-BioAcoustics-Analysis*
     - [7️⃣ Features of the candidates — get_features.py](#7️⃣-features-of-the-candidates--get_featurespy)
     - [8️⃣ Search of the features — search_features.py](#8️⃣-search-of-the-features--search_featurespy)
     - [9️⃣ Search of the thresholds — search_thresholds.py](#9️⃣-search-of-the-thresholds--search_thresholdspy)
+    - [🔟 Backward pruning — prune_thresholds.py](#-backward-pruning--prune_thresholdspy)
+    - [1️⃣1️⃣ Final thresholds — grid_thresholds.py](#1️⃣1️⃣-final-thresholds--grid_thresholdspy)
 - [📁 Final folder layout](#-final-folder-layout)
 - [📓 Notebooks](#-notebooks)
     - [denoise_soundwaveletSWT.ipynb — Transient removal filter](#denoise_soundwaveletswtipynb--transient-removal-filter)
@@ -70,6 +72,8 @@ denoising/
 ├── get_features.py                ← script 7: features of the candidates for a configuration (phase 2)
 ├── search_features.py             ← script 8: Bayesian search of the parameters of the features → C2' (phase 2)
 ├── search_thresholds.py           ← script 9: Bayesian search of the thresholds of the click rules with Ŝ (phase 3)
+├── prune_thresholds.py            ← script 10: backward pruning of the conditions of the click rules → T1 (phase 3)
+├── grid_thresholds.py             ← script 11: grid search of the final thresholds → C3 (phase 3)
 ├── src/                           ← importable modules (used by the notebooks and the scripts)
 │   ├── algorithm/
 │   │   ├── remove_noise.py        ← the algorithm (same code as the Funciones cell of denoise_soundwaveletSWT.ipynb)
@@ -79,7 +83,7 @@ denoising/
 │   │   └── evaluation_plots.py    ← plotly result figures of experiments 1 and 2 (copy of the notebook; used by save_figures.py)
 │   └── optimization/
 │       ├── splits.py              ← loading of the tuning/test split and folds, split of the results into the four sets
-│       ├── configs.py             ← configurations baseline, C1 and C2 (constants of remove_noise; option -c of the scripts)
+│       ├── configs.py             ← configurations baseline, C1, C2 and C3 (constants of remove_noise; option -c of the scripts)
 │       ├── candidates/            ← phase 1
 │       │   ├── candidate_score.py    ← metrics of the candidate generation (copy of sections 2 and 4.1 of the notebook)
 │       │   └── candidate_search.py   ← protocol of the search of phase 1: search space, constraints, (a)/(b)/b2, choice of C1, folds
@@ -88,7 +92,9 @@ denoising/
 │       │   └── feature_search.py     ← protocol of the search of phase 2: search space of each group, default + TPE, choice of C2'
 │       └── thresholds/            ← phase 3
 │           ├── threshold_score.py    ← estimated score Ŝ of a set of click rules (section 6.3), from the candidate table and the full run
-│           └── threshold_search.py   ← protocol of the search of phase 3: structure of the rules, search space, start set + TPE
+│           ├── threshold_search.py   ← protocol of the search of phase 3: structure of the rules, search space, start set + TPE
+│           ├── threshold_importance.py ← importance of each condition, removed condition and 1-SE rule of the backward pruning
+│           └── threshold_grid.py     ← grid of the final thresholds, best point and region within 1 SE
 └── results/                       ← experiments and their figures (see 📁 Final folder layout)
 ```
 
@@ -207,6 +213,12 @@ A candidate is a **click** (attenuated) if it meets **all the conditions of any*
 
 - **Border rule:** a candidate closer than 10 ms to a border (`EDGE_CLICK`) is only a click if also `z_max` > 20 (`Z_EDGE`): its real duration is unknown (e.g. an adventitious sound cut by the annotation).
 - All the other candidates (heart sounds, bursts of adventitious sounds, breathing, …) are **kept**.
+- These are the rules of the current version (v4, `RULES = None`). `RULES` sets other rules on the same features, as a dict case → list of conditions (feature, operator, threshold); the border rule is always applied. E.g. **C3**, the rules chosen by the [parameter optimization](PARAMETER_OPTIMIZATION.md#35-final-thresholds) (configuration `C3`, pending its full run):
+
+  | Rule | Conditions |
+  |:-----|:-----------|
+  | **Broadband click** | `bands` ≥ 3 · `r_med` ≥ 12.8 |
+  | **Impulsive click** | `z_max` ≥ 6.92 |
 
 > No single feature works alone: after the 70–1900 Hz band-pass filter, many clear clicks have a low `z`, and bursts of wheeze, stridor and rhonchi are also broadband.
 
@@ -242,6 +254,7 @@ All the thresholds were **selected by eye**, pending their optimization ([PARAME
 | Rule 3 | `R_TRANSIENT` / `MAX_WIDTH_TRANSIENT` / `ISOLATION` / `ISO_WIN` | 12 / 35 ms / 12 / 0.1 s | Isolated transient |
 | Rule 4 | `MIN_BANDS_FEW` / `MAX_MISALIGN` / `MAX_WIDTH_ALIGNED` / `R_MED_ALIGNED` / `ISOLATION_ALIGNED` | 4 / 0.3 / 25 ms / 8 / 4 | Aligned transient |
 | Border | `EDGE_CLICK` / `Z_EDGE` | 10 ms / 20 | Border candidates also need `z_max` > `Z_EDGE` |
+| Rules | `RULES` | `None` | Click rules: `None` → rules 1–4 with the constants above; otherwise case → conditions (e.g. C3) |
 | Impulsiveness | `AR_ORDER` / `HUBER_C` / `HUBER_ITER` | 20 / 1.345 / 10 | Robust AR model |
 | | `Z_WIN` / `Z_STEP` / `Z_TOLERANCE` | 0.1 s / 5 ms / 10 ms | Local scale of the prediction error; tolerance around the span |
 | Attenuation | `G_FAC` | 1.5 | Attenuation level (times the reference) |
@@ -296,11 +309,11 @@ Summary figures of the filter applied to a fragment ([denoise_soundwaveletSWT.ip
 
 ## ▶️ Scripts
 
-Terminal versions of the heavy parts of the notebooks (e.g. for the HPC), **in order of execution**. All of them run from any folder (e.g. the repository root) and, except step 9 (single process), accept `-p, --processes` (worker processes; default: one per CPU core).
+Terminal versions of the heavy parts of the notebooks (e.g. for the HPC), **in order of execution**. All of them run from any folder (e.g. the repository root) and, except steps 9–11 (single process), accept `-p, --processes` (worker processes; default: one per CPU core).
 
 | Step | Script | Notebook (sections) | Requires | Output |
 |:----:|:-------|:--------------------|:---------|:-------|
-| **1** | `run_experiment.py` | evaluation (4, 5.1, 6.1); optimization (5.6, `C2`) | `audio/`; 6 (`C1`); 8 (`C2`) | `results/experiments/<config>/experiment_{1,2}.csv` |
+| **1** | `run_experiment.py` | evaluation (4, 5.1, 6.1); optimization (5.6, `C2`; 6.7, `C3`) | `audio/`; 6 (`C1`); 8 (`C2`); 11 (`C3`) | `results/experiments/<config>/experiment_{1,2}.csv` |
 | **2** | `save_figures.py` | evaluation (5.4, 6.4) | step 1 (same configuration) | `results/figures/<config>/experiment_{1,2}/` |
 | **3** | `get_splits.py` | optimization (3.1) | — | `splits/` |
 | **4** | `get_candidates.py` | optimization (4.1–4.2) | steps 1, 3 | `results/optimization/candidates/<name>/` |
@@ -309,6 +322,8 @@ Terminal versions of the heavy parts of the notebooks (e.g. for the HPC), **in o
 | **7** | `get_features.py` | optimization (5.1–5.5) | steps 1, 3; 6 (`C1`); 8 (`C2`) | `results/optimization/features/<config>/` |
 | **8** | `search_features.py` | optimization (5.2.2–5.4.2) | steps 3, 6, 7 (`C1/tune.csv`) | `results/optimization/features/search/<group>/` |
 | **9** | `search_thresholds.py` | optimization (6.3) | steps 1 (`C2`), 3, 7 (`C2/tune.csv`) | `results/optimization/thresholds/` |
+| **10** | `prune_thresholds.py` | optimization (6.5) | as step 9 | `results/optimization/thresholds/pruning/` |
+| **11** | `grid_thresholds.py` | optimization (6.6) | as step 9; 10 (T1, comparison) | `results/optimization/thresholds/grid/` |
 
 > Some modules are **copies of notebook code**: if the notebook changes, they must also be changed. `run_experiment.py` (constants, signals and mixtures of evaluation 4, 5.1 and 6.1), `evaluation_plots.py` (evaluation 5.4 and 6.4), `candidate_score.py` (optimization 2 and 4.1) and `feature_score.py` (optimization 5.1).
 
@@ -323,11 +338,13 @@ Rebuilds the mixtures of experiment 1 or 2 of [evaluation_denoise.ipynb](#evalua
 | `baseline` (default) | Default constants (the evaluation of the notebook) |
 | `C1` | + C1 (`results/optimization/candidates/search/all.json`, step 6) |
 | `C2` | + C1 + C2' (`results/optimization/features/search/<group>/all.json`, step 8): full run of phase 2 |
+| `C3` | + C1 + C2' + click rules of C3 (`RULES`, from `results/optimization/thresholds/grid/all.json`, step 11): full run of phase 3 |
 
 ```bash
 python denoising/run_experiment.py -e 1        # Experiment 1: single artifact (baseline)
 python denoising/run_experiment.py -e 2 -p 4   # Experiment 2: several artifacts + idempotence
 python denoising/run_experiment.py -e 1 -c C2  # Experiment 1 with C2 (full run of phase 2, optimization 5.6)
+python denoising/run_experiment.py -e 1 -c C3  # Experiment 1 with C3 (full run of phase 3, optimization 6.7)
 ```
 
 **Generates:** `results/experiments/<config>/experiment_{1,2}.csv` (`baseline`: the **same file** as the notebook; load it with `read_results(experiment_file(1, config))`); overwritten. Steps 4–8 read the mixtures of `baseline/experiment_1.csv`.
@@ -434,6 +451,7 @@ Rebuilds each mixture of `baseline/experiment_1.csv` and its control, generates 
 | `baseline` (default) | Default values |
 | `C1` | + C1 (`results/optimization/candidates/search/all.json`) |
 | `C2` | + C1 + C2' (run `all` of each group of step 8, `results/optimization/features/search/<group>/all.json`) |
+| `C3` | + C1 + C2' + click rules of C3 (step 11): the candidates and features of C2, only the classification changes |
 
 The baselines of phase 2 are `baseline` and `C1` (default parameters of the features, with the candidates of each one).
 
@@ -447,7 +465,7 @@ python denoising/get_features.py -c C1 -s tune         # -s: as step 4
 - Identification of the mixture (as step 4) and `n_positions` ($N_{a,c}$: mixtures of its cell, weights of the metric).
 - `cand`, `start`, `end`: index of the candidate in the mixture and its span (samples).
 - `touches_zone`: it touches the zone of the artifact (±25 ms; empty in the controls).
-- Features (`bands`, `r_med`, `r_max`, `z_max`, `isolation`, `width_med`, `width_max`, `misalign`, `at_border`), each rule (`rule_<name>`) and `is_click`.
+- Features (`bands`, `r_med`, `r_max`, `z_max`, `isolation`, `width_med`, `width_max`, `misalign`, `at_border`), each rule (`rule_<name>`; empty for the rules that the configuration does not have) and `is_click`.
 
 ---
 
@@ -495,6 +513,42 @@ python denoising/search_thresholds.py --trials 500 --startup 50
 
 ---
 
+### 🔟 Backward pruning — [prune_thresholds.py](prune_thresholds.py)
+
+Backward pruning of the conditions of the click rules, from the 23 of step 9 down to one ([threshold_importance.py](src/optimization/thresholds/threshold_importance.py)). Each step:
+
+- **Search** of the thresholds of the current structure, as step 9 (5 folds + all, in memory), starting from the best set of the previous step without the removed condition.
+- **Importance** of each condition (ablation, $\Delta\hat{S}$) and **removal** of the one with the highest mean $\Delta\hat{S}$ on validation (`--importance validation`, default; `all`: whole tuning set). A main condition of a case is only removed when it is the last one of its case.
+- **Choice** (1-SE rule, paired with the best step **T\***): the step with the fewest conditions within 1 SE of T\* → **T1**.
+- **Time:** ~9 s per run of 500 sets: ~15–20 min for the 23 steps, on one core.
+
+```bash
+python denoising/prune_thresholds.py                              # --trials 500, --startup 50, --seed 42
+python denoising/prune_thresholds.py --importance all             # Removed condition chosen on the whole tuning set
+```
+
+**Generates:** `results/optimization/thresholds/pruning/`: `settings.json` (a later execution with other settings stops), `step_<nn>/` (`<run>_trials.csv`, `<run>.json` with the best set, its $\hat{S}$ and the importance of its conditions, `importance.csv`, `step.json`), `pruning.csv` (one row per step: structure, removed condition, $\hat{S}$ of the run all, on training and on validation, differences with C2 and with T\*), `selection.json` (T\* and T1) and `prune.log`. An interrupted execution continues from the last finished run.
+
+---
+
+### 1️⃣1️⃣ Final thresholds — [grid_thresholds.py](grid_thresholds.py)
+
+Grid search of the thresholds of the final structure ([threshold_grid.py](src/optimization/thresholds/threshold_grid.py)): T1 without its (almost) switched off conditions and without the isolated and aligned transients, i.e. broadband click (`bands` ≥, `r_med` ≥) or impulsive click (`z_max` ≥), plus the fixed border rule.
+
+- **Grid:** `bands` 1–10 × 100 values of `r_med` and of `z_max` (log scale); $\hat{S}$ of every point (~0.8 ms per point).
+- **Choice:** the best point; the one of the run `all` is **C3** (read by `configs.py`, configuration `C3`).
+- **Region within 1 SE** of the best point (paired, bootstrap grouped by signal and artifact): diagnostic of the flatness of the optimum.
+- **Nested cross-validation:** each fold evaluates its best point, C2 and T1 on its validation mixtures. ~1.5 min per run, on one core.
+
+```bash
+python denoising/grid_thresholds.py                    # The 5 folds and the whole tuning set
+python denoising/grid_thresholds.py --runs all         # --runs, --points 100, --boot 500, --seed 42
+```
+
+**Generates:** `results/optimization/thresholds/grid/`: `<run>_grid.csv.gz` (one row per point: thresholds, $\hat{S}$, $\hat{Q}$, $\widehat{FP}$, detection, click candidates, difference with the best point, its SE and `within`), `<run>.json` (best point, `params` in the format of step 9, size of the region, and $\hat{S}$ of the best point, C2 and T1, training and validation), `summary.csv` and `<runs>.log`. A run with its `.json` is skipped.
+
+---
+
 ## 📁 Final folder layout
 
 After running the scripts, the outputs are (compare with [📂 Repository layout](#-repository-layout)):
@@ -507,7 +561,7 @@ denoising/
 │   ├── cv_clean_folds.csv                   # clean_id, label, fold (1-5) of the tuning clean signals
 │   └── cv_artifact_folds.csv                # art_id, art_duration_ms, fold (1-5) of the tuning artifacts
 └── results/
-    ├── experiments/<config>/        ← step 1: experiment_1.csv, experiment_2.csv (baseline, C2)
+    ├── experiments/<config>/        ← step 1: experiment_1.csv, experiment_2.csv (baseline, C2, C3)
     ├── figures/<config>/            ← step 2: experiment_{1,2}/<name>.{png,svg,html}
     └── optimization/
         ├── candidates/
@@ -518,9 +572,11 @@ denoising/
         │   ├── <config>/<set>.csv   ← step 7: one row per candidate (span, touches_zone, features, rules)
         │   └── search/<group>/      ← step 8: <run>.db, <run>_trials.csv, <run>.json, <runs>.log, summary.csv
         └── thresholds/              ← step 9: <run>.db, <run>_trials.csv, <run>.json, <runs>.log, summary.csv
+            ├── pruning/             ← step 10: settings.json, step_<nn>/, pruning.csv, selection.json, prune.log
+            └── grid/                ← step 11: <run>_grid.csv.gz, <run>.json, <runs>.log, summary.csv
 ```
 
-Every `.csv` and `.json` is versioned (each `experiment_2.csv` with git LFS): among others, `splits/` (the HPC and the notebook must use the same split and folds) and `candidates/baseline/tune.csv` (required by step 6). Not versioned: the `.db` (only to resume a run) and `.log` of the searches.
+Every `.csv`, `.csv.gz` and `.json` is versioned (each `experiment_2.csv` with git LFS): among others, `splits/` (the HPC and the notebook must use the same split and folds) and `candidates/baseline/tune.csv` (required by step 6). Not versioned: the `.db` (only to resume a run) and `.log` of the searches.
 
 ---
 
@@ -656,7 +712,11 @@ Optimization of the parameters of the algorithm, following [PARAMETER_OPTIMIZATI
     - **6.2. Univariate analysis:** for each case, filter with its main condition (`bands` ≥ 6, `z_max` > 30, `isolation` ≥ 12, `misalign` ≤ 0.3), relaxed one percentile at a time until the analytic SE of the AUC is ≤ 0.03 (only the impulsive case: `z_max` ≥ 14.2), and AUC of the other 7 features with the SE of the bootstrap grouped by signal and by artifact: condition ≥ / ≤ if |AUC − 0.5| ≥ max(0.1, 3·SE).
     - **6.3. Provisional optimization** ([script 9](#9️⃣-search-of-the-thresholds--search_thresholdspy)): estimated score $\hat{S}$ (detections recomputed from the candidate table, quality of each cell from the full run; $\hat{S} = S$ with the rules of C2), Bayesian search of the 23 thresholds and nested cross-validation. Summary (T0 = best set of the whole tuning set, % of the candidates that meet each condition; $\hat{S}$ of C2, the start set and T0) and figures: history, $\hat{S}$ vs value of each threshold, cross-validation and stability. T0 improves $\hat{S}$ from 0.9089 to 0.9163 on the tuning set, but not on validation (best − C2: −0.006 ± 0.013): $\hat{Q}$ generalizes (+0.009), the false positives do not (+0.072); unstable thresholds.
     - **6.4. Importance of each condition** (on T0): ablation ($\Delta\hat{S}$ without the condition, whole tuning set and validation of the folds), unique rejections, stability of the threshold over the folds, and detections, false positives and ablation of each case. The isolated transient makes 86 % of the detections alone and all the false positives; only 4 conditions matter (vetoes of false positives: isolated transient `bands` ≥ and `misalign` ≤, impulsive `r_med` ≥, aligned `width_max` ≥).
-    - **6.5** (pending): backward pruning.
+    - **6.5. Backward pruning** ([script 10](#-backward-pruning--prune_thresholdspy)): $\hat{S}$ of each step, T\* (best step) and **T1** (paired 1-SE rule), rules of T1 and the thresholds of each fold, importance of its conditions; figures: pruning curve, structure of each step, importance of each condition and of each case of T1 (as 6.4). No structure improves C2 on validation (T\*: +0.006 ± 0.006; T1: −0.000 ± 0.008); T1 has 9 conditions, 4 of them (almost) switched off, and only the broadband and impulsive clicks detect anything alone.
+    - **6.6. Final thresholds** ([script 11](#1️⃣1️⃣-final-thresholds--grid_thresholdspy)): grid of the 3 thresholds of T1 reduced, best point of each run, $\hat{S}$ of C2, T1 and the best point on training and validation; figures: profiles of $\hat{S}$, landscape of $\hat{S}$ (one panel per `bands`, with the region within 1 SE) and nested cross-validation. **C3:** `bands` ≥ 3 and `r_med` ≥ 12.8 (broadband), `z_max` ≥ 6.92 (impulsive); $\hat{S}$ = 0.9181 (T1: 0.9180), validation − C2 +0.004 ± 0.007.
+    - **6.7** (pending): full run of C3, compared with the baseline and C2.
+
+    Each section of phase 3 from 6.5 on runs with only the imports cell.
 7. **Phase 4 — Attenuation.**
 8. **Phase 5 — Validation:** sensitivity to λ, comparison and generalization.
 
@@ -688,5 +748,5 @@ Figure functions of `denoise_summary_plots.ipynb`, from `remove_noise(..., retur
 - [x] Click-only transient removal (4 rules + border rule), checked by eye and by ear on real fragments.
 - [x] Summary figures (`summary_plots.py`) and example in `denoise_soundwaveletSWT.ipynb`.
 - [x] Evaluation (`evaluation_denoise.ipynb`): experiment 1 (single artifact) and experiment 2 (several artifacts + idempotence).
-- [ ] Optimization of the thresholds (in progress: phases 0–2 done, phase 3 in progress).
+- [ ] Optimization of the thresholds.
 - [ ] Port of the current version to the dataset pipeline.

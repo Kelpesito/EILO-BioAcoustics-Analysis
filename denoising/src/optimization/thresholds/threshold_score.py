@@ -211,16 +211,16 @@ def click_candidates(inputs: dict, rules: dict, border: tuple) -> np.ndarray:
     return click & (~inputs["at_border"] | COMPARE[op](x[feature], threshold))
 
 
-def score_from_clicks(inputs: dict, click: np.ndarray, lam: float = LAM) -> dict:
+def cell_values(inputs: dict, click: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
-    Ŝ of the click candidates click (see the docstring of the module): detection and false positives of each mixture,
-    Det̂_k and false positives of each cell, and their nested means.
+    Values of each cell k = (s, a, c) with the click candidates click: detection and false positives of each mixture,
+    then per cell Det̂_k, the quality Det̂_k·q̂_k^det + (1 - Det̂_k)·q̂_k^undet and the mean number of false positives per
+    position. Ŝ is their nested mean (score_from_clicks).
 
     Returns
     -------
-    scores: dict
-        S (Ŝ), Q (Q̂), FP (FP̂), detection (mean Det̂_k, averaged as Q) and click_candidates (number of click
-        candidates)
+    det, q, false: np.ndarray
+        One value per cell (rows of inputs["cells"])
     """
     mixture, cell = inputs["mixture"], inputs["cell_of_mixture"]
     n_mix, n_cells = len(cell), len(inputs["n_positions"])
@@ -229,6 +229,21 @@ def score_from_clicks(inputs: dict, click: np.ndarray, lam: float = LAM) -> dict
     det = np.bincount(cell, weights=detected, minlength=n_cells) / inputs["n_positions"]      # Det̂_k
     false = np.bincount(cell, weights=n_false, minlength=n_cells) / inputs["n_positions"]     # Mean per position
     q = det * inputs["q_det_hat"] + (1 - det) * inputs["q_undet_hat"]
+    return det, q, false
+
+
+def score_from_clicks(inputs: dict, click: np.ndarray, lam: float = LAM) -> dict:
+    """
+    Ŝ of the click candidates click (see the docstring of the module): detection and false positives of each mixture,
+    Det̂_k and false positives of each cell (cell_values), and their nested means.
+
+    Returns
+    -------
+    scores: dict
+        S (Ŝ), Q (Q̂), FP (FP̂), detection (mean Det̂_k, averaged as Q) and click_candidates (number of click
+        candidates)
+    """
+    det, q, false = cell_values(inputs, click)
     Q, FP = float(inputs["w_q"] @ q), float(inputs["w_fp"] @ false)
     return dict(S=Q - lam * FP, Q=Q, FP=FP, detection=float(inputs["w_q"] @ det), click_candidates=int(click.sum()))
 

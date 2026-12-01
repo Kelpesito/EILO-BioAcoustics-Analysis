@@ -1,0 +1,30 @@
+{
+  "step": 20,
+  "structure": [
+    [
+      "transient",
+      "isolation",
+      ">="
+    ],
+    [
+      "aligned",
+      "misalign",
+      "<="
+    ],
+    [
+      "aligned",
+      "z_max",
+      ">="
+    ]
+  ],
+  "removed": "transient:isolation",
+  "importance_criterion": "validation",
+  "removed_importance": {
+    "dS_val": 0.005645280458449986,
+    "dS_val_sd": 0.02287965590249394,
+    "dS_all": -0.0045058096383512325,
+    "dQ_all": -0.0047576837013196815,
+    "dFP_all": -0.0011994002998500716,
+    "strictness_mean": 0.7227925324575327
+  }
+}

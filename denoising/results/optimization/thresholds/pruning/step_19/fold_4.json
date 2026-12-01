@@ -1,0 +1,266 @@
+{
+  "step": 19,
+  "run": "fold_4",
+  "config": "C2",
+  "lam": 0.21,
+  "n_trials": 500,
+  "structure": [
+    [
+      "transient",
+      "isolation",
+      ">="
+    ],
+    [
+      "transient",
+      "r_med",
+      ">="
+    ],
+    [
+      "aligned",
+      "misalign",
+      "<="
+    ],
+    [
+      "aligned",
+      "z_max",
+      ">="
+    ]
+  ],
+  "start_params": {
+    "transient:isolation": 0.08688818887210277,
+    "transient:r_med": 15.492429882222297,
+    "aligned:misalign": 4.509685815764479,
+    "aligned:z_max": 6.674210473850955
+  },
+  "best": {
+    "trial": 202,
+    "start": false,
+    "params": {
+      "transient:isolation": 2.4156171011003265,
+      "transient:r_med": 13.223650631560421,
+      "aligned:misalign": 5.324020202431266,
+      "aligned:z_max": 7.080501522169516
+    }
+  },
+  "train": {
+    "best": {
+      "S": 0.9153103196104209,
+      "Q": 0.9244280732336093,
+      "FP": 0.04341787439613526,
+      "detection": 0.46542874396135264,
+      "click_candidates": 8450
+    },
+    "start": {
+      "S": 0.9147722419953979,
+      "Q": 0.9249805753287312,
+      "FP": 0.048611111111111105,
+      "detection": 0.5236714975845409,
+      "click_candidates": 9504
+    },
+    "v4": {
+      "S": 0.9128008186631955,
+      "Q": 0.9205743693878332,
+      "FP": 0.03701690821256039,
+      "detection": 0.35775966183574853,
+      "click_candidates": 6535
+    }
+  },
+  "validation": {
+    "best": {
+      "S": 0.9183797286492716,
+      "Q": 0.9183797286492716,
+      "FP": 0.0,
+      "detection": 0.4225,
+      "click_candidates": 509
+    },
+    "start": {
+      "S": 0.9176367884766274,
+      "Q": 0.9176367884766274,
+      "FP": 0.0,
+      "detection": 0.4699999999999999,
+      "click_candidates": 565
+    },
+    "v4": {
+      "S": 0.8936597042209038,
+      "Q": 0.9139597042209038,
+      "FP": 0.09666666666666668,
+      "detection": 0.3891666666666666,
+      "click_candidates": 583
+    }
+  },
+  "importance": {
+    "train": [
+      {
+        "condition": "transient:isolation",
+        "case": "transient",
+        "feature": "isolation",
+        "op": ">=",
+        "threshold": 2.4156171011003265,
+        "strictness": 0.5957570238720082,
+        "main": true,
+        "last": false,
+        "removable": false,
+        "S": 0.9093398169857531,
+        "Q": 0.9257365561161879,
+        "FP": 0.07807971014492754,
+        "detection": 0.5505585748792268,
+        "click_candidates": 10452,
+        "dS": -0.005970502624667806,
+        "dQ": 0.0013084828825785655,
+        "dFP": 0.03466183574879228,
+        "d_detection": 0.08512983091787413,
+        "d_click_candidates": 2002
+      },
+      {
+        "condition": "transient:r_med",
+        "case": "transient",
+        "feature": "r_med",
+        "op": ">=",
+        "threshold": 13.223650631560421,
+        "strictness": 0.2298467002208711,
+        "main": false,
+        "last": false,
+        "removable": true,
+        "S": 0.7929450700486633,
+        "Q": 0.9372439830921416,
+        "FP": 0.6871376811594203,
+        "detection": 0.5785024154589367,
+        "click_candidates": 21085,
+        "dS": -0.12236524956175754,
+        "dQ": 0.012815909858532315,
+        "dFP": 0.643719806763285,
+        "d_detection": 0.11307367149758402,
+        "d_click_candidates": 12635
+      },
+      {
+        "condition": "aligned:misalign",
+        "case": "aligned",
+        "feature": "misalign",
+        "op": "<=",
+        "threshold": 5.324020202431266,
+        "strictness": 0.03199632683067888,
+        "main": true,
+        "last": false,
+        "removable": false,
+        "S": 0.9153103196104209,
+        "Q": 0.9244280732336093,
+        "FP": 0.04341787439613526,
+        "detection": 0.46542874396135264,
+        "click_candidates": 8450,
+        "dS": 0.0,
+        "dQ": 0.0,
+        "dFP": 0.0,
+        "d_detection": 0.0,
+        "d_click_candidates": 0
+      },
+      {
+        "condition": "aligned:z_max",
+        "case": "aligned",
+        "feature": "z_max",
+        "op": ">=",
+        "threshold": 7.080501522169516,
+        "strictness": 0.5086913761770463,
+        "main": false,
+        "last": false,
+        "removable": true,
+        "S": 0.6805004096002096,
+        "Q": 0.9421032175712242,
+        "FP": 1.245727657004831,
+        "detection": 0.8273399758454116,
+        "click_candidates": 35140,
+        "dS": -0.23480991001021123,
+        "dQ": 0.017675144337614856,
+        "dFP": 1.2023097826086957,
+        "d_detection": 0.361911231884059,
+        "d_click_candidates": 26690
+      }
+    ],
+    "validation": [
+      {
+        "condition": "transient:isolation",
+        "case": "transient",
+        "feature": "isolation",
+        "op": ">=",
+        "threshold": 2.4156171011003265,
+        "strictness": 0.5957570238720082,
+        "main": true,
+        "last": false,
+        "removable": false,
+        "S": 0.918256188874533,
+        "Q": 0.918256188874533,
+        "FP": 0.0,
+        "detection": 0.49333333333333323,
+        "click_candidates": 594,
+        "dS": -0.00012353977473866795,
+        "dQ": -0.00012353977473866795,
+        "dFP": 0.0,
+        "d_detection": 0.07083333333333325,
+        "d_click_candidates": 85
+      },
+      {
+        "condition": "transient:r_med",
+        "case": "transient",
+        "feature": "r_med",
+        "op": ">=",
+        "threshold": 13.223650631560421,
+        "strictness": 0.2298467002208711,
+        "main": false,
+        "last": false,
+        "removable": true,
+        "S": 0.8446485589440855,
+        "Q": 0.9281235589440855,
+        "FP": 0.3975,
+        "detection": 0.5666666666666667,
+        "click_candidates": 1168,
+        "dS": -0.07373116970518612,
+        "dQ": 0.009743830294813849,
+        "dFP": 0.3975,
+        "d_detection": 0.14416666666666667,
+        "d_click_candidates": 659
+      },
+      {
+        "condition": "aligned:misalign",
+        "case": "aligned",
+        "feature": "misalign",
+        "op": "<=",
+        "threshold": 5.324020202431266,
+        "strictness": 0.03199632683067888,
+        "main": true,
+        "last": false,
+        "removable": false,
+        "S": 0.9183797286492716,
+        "Q": 0.9183797286492716,
+        "FP": 0.0,
+        "detection": 0.4225,
+        "click_candidates": 509,
+        "dS": 0.0,
+        "dQ": 0.0,
+        "dFP": 0.0,
+        "d_detection": 0.0,
+        "d_click_candidates": 0
+      },
+      {
+        "condition": "aligned:z_max",
+        "case": "aligned",
+        "feature": "z_max",
+        "op": ">=",
+        "threshold": 7.080501522169516,
+        "strictness": 0.5086913761770463,
+        "main": false,
+        "last": false,
+        "removable": true,
+        "S": 0.7412391757893058,
+        "Q": 0.9300641757893058,
+        "FP": 0.8991666666666668,
+        "detection": 0.7883333333333333,
+        "click_candidates": 2089,
+        "dS": -0.17714055285996588,
+        "dQ": 0.011684447140034138,
+        "dFP": 0.8991666666666668,
+        "d_detection": 0.36583333333333334,
+        "d_click_candidates": 1580
+      }
+    ]
+  },
+  "minutes": 0.03666760126749675
+}

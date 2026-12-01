@@ -144,6 +144,19 @@ EILO-BioAcoustics-Analysis/
 ---
 
 ## 📝 Changelog
+- **v2.3.16**
+    - Updated `denoising/PARAMETER_OPTIMIZATION.md`.
+    - Phase 3 (rule selection) of the parameter optimization of the denoising algorithm:
+        - Backward pruning:
+            - New script `denoising/prune_thresholds.py`: at each step, search of the thresholds of the remaining conditions, importance of each condition and removal of the least important one, down to a single condition; choice with the 1-SE rule (paired with the best step) → T1.
+            - New module `denoising/src/optimization/thresholds/threshold_importance.py`: importance of each condition, removable conditions, removed condition and 1-SE rule.
+            - `denoising/src/optimization/thresholds/threshold_search.py`: searches of reduced structures.
+        - Final thresholds:
+            - New script `denoising/grid_thresholds.py`: grid search of the 3 thresholds of T1 reduced → C3.
+            - New module `denoising/src/optimization/thresholds/threshold_grid.py`: grid, best point and region within 1 SE.
+        - Updated `denoising/parameter_optimization.ipynb`: Backward pruning and final thresholds.
+    - Configurable click rules: new constant `RULES` in `denoising/src/algorithm/remove_noise.py` (`None`: the rules of v4); new configuration `C3` in `denoising/src/optimization/configs.py`.
+
 - **v2.3.15**
     - `denoising/src/optimization` reorganized into one subpackage per phase.
     - Phase 3 (rule selection) of the parameter optimization of the denoising algorithm:

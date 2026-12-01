@@ -522,7 +522,7 @@ wheels = [
 
 [[package]]
 name = "eilo-bioacoustics-analysis"
-version = "2.3.15"
+version = "2.3.16"
 source = { virtual = "." }
 dependencies = [
     { name = "ipywidgets" },

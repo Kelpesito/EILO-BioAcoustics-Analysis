@@ -9,18 +9,23 @@ get_features.py (option -c):
                 results/optimization/candidates/search/all.json, search_candidates.py)
     C2          C1 + parameters of the features chosen in phase 2 (C2': best configuration of the run all of each group,
                 results/optimization/features/search/{width, isolation, impulsiveness}/all.json, search_features.py)
+    C3          C2 + click rules chosen in phase 3 (RULES: best point of the grid of the whole tuning set,
+                results/optimization/thresholds/grid/all.json, grid_thresholds.py)
 """
 
 import json
 from pathlib import Path
+
+from .thresholds import threshold_search as tsearch
 
 
 OPTIMIZATION_PATH = Path(__file__).resolve().parents[2] / "results" / "optimization"  # Independent of the cwd
 C1_FILE = OPTIMIZATION_PATH / "candidates" / "search" / "all.json"  # C1 of the whole tuning set
 FEATURE_SEARCH_PATH = OPTIMIZATION_PATH / "features" / "search"  # + /<group>/all.json: C2' of each group
 FEATURE_GROUPS = ["width", "isolation", "impulsiveness"]
+C3_FILE = OPTIMIZATION_PATH / "thresholds" / "grid" / "all.json"  # Click rules of C3 (best point of the whole tuning set)
 
-CONFIGS = ["baseline", "C1", "C2"]
+CONFIGS = ["baseline", "C1", "C2", "C3"]
 
 
 def configuration(config: str) -> dict:
@@ -31,12 +36,12 @@ def configuration(config: str) -> dict:
     Parameters
     ----------
     config: str
-        baseline, C1 or C2
+        baseline, C1, C2 or C3
 
     Returns
     -------
     params: dict
-        Name of the constant -> value
+        Name of the constant -> value (C3: RULES, the click rules, see remove_noise.RULES)
     """
     if config not in CONFIGS:
         raise ValueError(f"Unknown configuration {config} (available: {CONFIGS})")
@@ -53,4 +58,9 @@ def configuration(config: str) -> dict:
             raise FileNotFoundError(f"{file} not found: C2' of {group} not chosen yet (run search_features.py -g {group} "
                                     "--runs all)")
         params = {**params, **json.loads(file.read_text(encoding="utf-8"))["best"]["params"]}
-    return params
+    if config == "C2":
+        return params
+    if not C3_FILE.exists():  # C3 = C2 + the click rules of phase 3
+        raise FileNotFoundError(f"{C3_FILE} not found (run grid_thresholds.py --runs all)")
+    rules, _ = tsearch.params_rules(json.loads(C3_FILE.read_text(encoding="utf-8"))["params"])  # Border rule: Z_EDGE
+    return {**params, "RULES": rules}

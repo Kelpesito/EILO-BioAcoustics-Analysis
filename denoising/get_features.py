@@ -13,6 +13,8 @@ Configurations:
                 results/optimization/candidates/search/all.json)
     C2          C1 + parameters of the features chosen in phase 2 (C2': best configuration of the run all of each group,
                 results/optimization/features/search/{width, isolation, impulsiveness}/all.json)
+    C3          C2 + click rules chosen in phase 3 (results/optimization/thresholds/grid/all.json): the candidates and
+                features are those of C2, only the classification changes (the rules that C3 does not have are empty)
 The baselines of phase 2 are baseline and C1 (default parameters of the features, with the candidates of each one).
 
 Requires:
@@ -23,9 +25,11 @@ Requires:
     denoising/splits/{clean, artifact}_split.csv
         Tuning/test split (get_splits.py), only if a set is given
     denoising/results/optimization/candidates/search/all.json
-        C1 (search_candidates.py), only for the configurations C1 and C2
+        C1 (search_candidates.py), only for the configurations C1, C2 and C3
     denoising/results/optimization/features/search/{width, isolation, impulsiveness}/all.json
-        C2' (search_features.py), only for the configuration C2
+        C2' (search_features.py), only for the configurations C2 and C3
+    denoising/results/optimization/thresholds/grid/all.json
+        Click rules of C3 (grid_thresholds.py), only for the configuration C3
 
 Generates:
     denoising/results/optimization/features/{config}/{set}.csv
@@ -35,7 +39,7 @@ Generates:
 
 Execution:
     python denoising/get_features.py [-c <config>] [-s <set>] [-p <processes>]
-        -c, --config: baseline, C1 or C2 (default: baseline)
+        -c, --config: baseline, C1, C2 or C3 (default: baseline)
         -s, --set: tune, test, new_signals or new_artifacts (default: all the mixtures)
         -p, --processes: number of worker processes (default: as many as CPU cores)
 """
@@ -78,7 +82,7 @@ def create_folder_structure(config: str) -> None:
     Parameters
     ----------
     config: str
-        Name of the configuration (baseline, C1 or C2)
+        Name of the configuration (baseline, C1, C2 or C3)
     """
     OPTIMIZATION_PATH.mkdir(exist_ok=True)
     FEATURES_PATH.mkdir(exist_ok=True)
@@ -128,7 +132,7 @@ def process_mixture_features(row: dict) -> list[dict]:
             "end": b,
             "touches_zone": touches,
             **{name: cand["features"][name] for name in FEATURES},
-            **{f"rule_{rule}": cls["passed"][rule] for rule in RULES},
+            **{f"rule_{rule}": cls["passed"].get(rule) for rule in RULES},  # Rules not in remove_noise.RULES: empty
             "is_click": cls["is_click"],
         })
 
@@ -173,7 +177,7 @@ def main():
     parser = argparse.ArgumentParser(description="Features of the candidates of the transient removal filter in the "
                                                  "mixtures of experiment 1")
     parser.add_argument("-c", "--config", choices=CONFIGS, default="baseline",
-                        help="Configuration: baseline, C1 or C2 (default: baseline)")
+                        help="Configuration: baseline, C1, C2 or C3 (default: baseline)")
     parser.add_argument("-s", "--set", choices=SETS, default=None,
                         help="Set of mixtures: tune, test, new_signals or new_artifacts (default: all)")
     parser.add_argument("-p", "--processes", type=int, default=None,

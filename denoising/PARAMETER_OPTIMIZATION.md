@@ -106,7 +106,7 @@ The optimization is split into 6 phases. Each phase fixes its parameters before 
 | **0** | Preparation | — | Score, Q, FP | Tuning/test split, $\lambda$, baseline |
 | **1** | Candidate generation | `WAVELET`, `K`, `ENV_SMOOTH`, `MASK_DILATION`, `REF_INNER`, `REF_OUTER` (`MAX_EVENT` fixed) | Candidate recall, load, overflow | C1 |
 | **2** | Feature definition | `BG_FACTOR`, `WIDTH_FLOOR_DB`, `EXTEND`, `ISO_WIN`, `Z_WIN`, `AR_ORDER` | Standardized partial ROC-AUC | C2, candidate table and scores |
-| **3** | Rule selection | Rule structure and thresholds | $\hat{S}$ (estimated score) | Final rules and thresholds |
+| **3** | Rule selection | Rule structure and thresholds | $\hat{S}$ (estimated score) | C3 (final rules and thresholds) |
 | **4** | Attenuation | `G_FAC`, `GAIN_SMOOTH`, `LOCAL_BG` | Score | Optimized version |
 | **5** | Validation | — | S, Q, FP | Comparison and generalization |
 
@@ -397,6 +397,8 @@ sAUC = 0.5: no better than chance; sAUC = 1: perfect separation in the region. *
 - **Goal:** define the rule matrix: 4 cases × 8 features (see [6️⃣ Click rules](README.md#6️⃣-click-rules)).
 - **C2:** the current rules (v4, [6️⃣ Click rules](README.md#6️⃣-click-rules)) with the candidates and features of C2, those of the full run: $\hat{S} = S = 0.9089$.
 - **T0:** best set of thresholds of the whole tuning set in the provisional optimization ([3.2](#32-provisional-optimization)), the rules from which [3.3](#33-importance-of-each-condition) and [3.4](#34-backward-pruning) start.
+- **T\*** and **T1:** best step and step chosen (1-SE rule) by the backward pruning ([3.4](#34-backward-pruning)).
+- **C3:** final rules and thresholds ([3.5](#35-final-thresholds)): C2 with the click rules of C3.
 
 #### 3.0. Descriptive analysis
 
@@ -607,20 +609,90 @@ On T0; the ablations also on the validation mixtures of each fold, with its own 
 
 #### 3.4. Backward pruning
 
-1. **Pruning:** remove the condition with the highest $\Delta\hat{S}$.
-2. **Optimization:** re-optimize the remaining thresholds.
-3. **Repeat** until reaching a rule with a single condition.
-4. **1-SE rule:** choose the simplest rule set whose $\hat{S}$ is within 1 SE of the best.
-5. **Final thresholds:** optimize the thresholds of the remaining conditions on the whole tuning table.
+Starting from the 23 conditions of [3.2](#32-provisional-optimization), each step ([prune_thresholds.py](prune_thresholds.py)):
 
-**Outputs:**
+1. **Optimization:** search of the thresholds of the current structure as in 3.2 (5 folds + all, 500 sets per run). The first set of each run is its best set of the previous step without the removed condition.
+2. **Importance:** ablation of each condition ($\Delta\hat{S}$, [3.3](#33-importance-of-each-condition)) on the validation mixtures of each fold, with its own best set.
+3. **Pruning:** remove the condition with the highest mean $\Delta\hat{S}$ over the folds (ties: $\Delta\hat{S}$ on the whole tuning set, then the threshold closest to switched off). The main condition of a case is only removable when it is the last condition of its case (then the case is removed).
+4. **Repeat** until a single condition remains (23 steps).
 
-- AUC matrix (case × feature).
-- Importance table (initial).
-- Pruning curve.
-- Importance table (final).
-- Final rule structure.
-- Final thresholds.
+**1-SE rule (paired):** every step is evaluated on the same validation mixtures, so each one is compared fold by fold with the best step, **T\*** (highest mean $\hat{S}$ on validation). This removes the different difficulty of the folds ($\hat{S}$ of C2 on validation: 0.88–0.92).
+
+**Difference with T\*** in fold $k$:
+
+$$
+d_k = \hat{S}_k - \hat{S}_k^{T^*}
+$$
+
+**Within 1 SE of T\***, with $K = 5$ folds:
+
+$$
+\bar{d} + \frac{\text{SD}(d)}{\sqrt{K}} \geq 0
+$$
+
+**Choice:** the step within 1 SE of T\* with the fewest conditions, **T1**; its thresholds are the best set of its run all.
+
+**Results** ($\hat{S}$ on validation: mean over the folds; differences fold by fold, mean ± SE):
+
+| | Conditions | $\hat{S}$ (whole tuning set) | $\hat{S}$ (validation) | − C2 (validation) |
+|:--|:--:|:--:|:--:|:--:|
+| **C2** | 15 | 0.9089 | 0.9066 | — |
+| **T0** (step 0) | 23 | 0.9163 | 0.9006 | −0.0060 ± 0.0059 |
+| **T\*** (step 11) | 12 | 0.9180 | 0.9130 | +0.0064 ± 0.0060 |
+| **T1** (step 14) | 9 | 0.9180 | 0.9066 | −0.0000 ± 0.0084 |
+
+- **No structure improves C2 on validation:** T\* is only 1 SE above it (and it is the maximum of 23 noisy steps); T1 is equal.
+- **Flat on the whole tuning set:** $\hat{S}$ of the run all stays at 0.914–0.919 from 23 down to 2 conditions; only the last step (aligned: `misalign` alone) collapses ($\widehat{FP}$ 1.10). On validation, $\hat{S}$ oscillates ±0.01 without a trend.
+- **Rules of T1:** 4 of its 9 thresholds are (almost) switched off, among them the main conditions of the isolated and the aligned transient. The effective rules are broadband `bands` ≥ 3 and `r_med` ≥ 13, impulsive `z_max` ≥ 6.9, isolated transient `r_med` ≥ 173 and aligned transient `z_max` ≥ 42. The thresholds of the folds vary a lot (e.g. isolated transient `r_med` 9–173, aligned transient `z_max` 7–71).
+- **Cases of T1:** the impulsive click makes 1923 detections that no other case makes and the broadband click 648; the isolated and the aligned transients detect nothing alone and have no false positives of their own.
+- **Main conditions switched off:** they can only be removed last, so the cases lose their identity (as in T0), and the ablation of their other conditions leaves a case met by every candidate ($\Delta\hat{S}$ ≈ −0.2, e.g. aligned transient `z_max`), which is not their real importance.
+
+#### 3.5. Final thresholds
+
+**Structure:** T1 without its (almost) switched off conditions and without the isolated and aligned transients (they detect nothing alone; aligned `z_max` ≥ 42 is contained in impulsive `z_max` ≥ 6.9): 3 thresholds. On the whole tuning set, $\hat{S}$ does not change (0.9180).
+
+| Case | Conditions |
+|:-----|:-----------|
+| Broadband click | `bands` ≥ $b$, `r_med` ≥ $r$ |
+| Impulsive click | `z_max` ≥ $z$ |
+
+The border rule is fixed (`z_max` > 20).
+
+**Procedure** ([grid_thresholds.py](grid_thresholds.py)):
+
+1. **Grid:** `bands` 1–10 × 100 values of `r_med` (5.5–250) × 100 values of `z_max` (0.3–150), both in log scale; $\hat{S}$ of every point. Nested cross-validation as in 3.2 (5 folds + all).
+2. **Choice:** the best point $g^*$, the highest $\hat{S}$. On the whole tuning set it gives **C3**.
+3. **Region within 1 SE of the best point** (diagnostic of the flatness of the optimum; paired, as in 3.4), with the SE of a bootstrap grouped by clean signal and by artifact (resampled independently, 500 replicates, the same for every point).
+
+**Difference with the best point:**
+
+$$
+d(g) = \hat{S}(g) - \hat{S}(g^*)
+$$
+
+**Within 1 SE:**
+
+$$
+d(g) + SE\big(d(g)\big) \geq 0
+$$
+
+**Results:**
+
+| | Thresholds (whole tuning set) | $\hat{S}$ (whole tuning set) | − C2 (validation) | − T1 (validation) |
+|:--|:--|:--:|:--:|:--:|
+| **C2** | 15 conditions | 0.9089 | — | — |
+| **T1** | 9 conditions | 0.9180 | −0.0000 ± 0.0084 | — |
+| **C3** | `bands` ≥ 3, `r_med` ≥ 12.8, `z_max` ≥ 6.92 | 0.9181 | +0.0040 ± 0.0072 | +0.0041 ± 0.0036 |
+
+- **C3:** the same $\hat{S}$ as T1 (almost the same thresholds) with 3 conditions instead of 9.
+- **Stable:** `z_max` ≥ 6.92 in every fold; `bands` ≥ 3 and `r_med` ≥ 12.8 in 4 of the 5 folds (fold 1: 2 and 11.4).
+- **Profiles:** the best point is at a narrow peak of `z_max` and at the edge of a cliff of `r_med`: below ~11, the broadband rule adds many false positives ($\hat{S}$ about −0.008 at 10 and −0.025 at 8); above the peak, $\hat{S}$ decreases slowly. The region within 1 SE has 14–2999 points in the folds (24 on the whole tuning set).
+- **Against C2 on validation:** +0.004 ± 0.007, not significant (fold 1: −0.020; fold 4: +0.025).
+- **Choice:** a first version chose the deepest point of the region within 1 SE ("stable" point); it was worse than T1 on validation in every fold (−0.008 ± 0.003): the region is long along the directions where $\hat{S}$ barely changes, so its center is not where $\hat{S}$ is most stable.
+
+#### 3.6. Full run
+
+Run of the filter on the tuning set with C3 ([run_experiment.py](run_experiment.py) `-e 1 -c C3`; the click rules are set by `RULES` of `remove_noise`): $S$, $Q$ and $FP$ of the baseline, C2 and C3, and check of $\hat{S}$ of C3 (0.9181) against its measured $S$.
 
 ---
 

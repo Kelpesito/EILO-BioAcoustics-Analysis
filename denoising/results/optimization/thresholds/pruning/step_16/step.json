@@ -1,0 +1,50 @@
+{
+  "step": 16,
+  "structure": [
+    [
+      "broadband",
+      "bands",
+      ">="
+    ],
+    [
+      "broadband",
+      "r_med",
+      ">="
+    ],
+    [
+      "transient",
+      "isolation",
+      ">="
+    ],
+    [
+      "transient",
+      "r_med",
+      ">="
+    ],
+    [
+      "transient",
+      "width_med",
+      "<="
+    ],
+    [
+      "aligned",
+      "misalign",
+      "<="
+    ],
+    [
+      "aligned",
+      "z_max",
+      ">="
+    ]
+  ],
+  "removed": "transient:width_med",
+  "importance_criterion": "validation",
+  "removed_importance": {
+    "dS_val": -0.009567673612489091,
+    "dS_val_sd": 0.014552751882986131,
+    "dS_all": 0.0,
+    "dQ_all": 0.0,
+    "dFP_all": 0.0,
+    "strictness_mean": 0.5877874855446527
+  }
+}

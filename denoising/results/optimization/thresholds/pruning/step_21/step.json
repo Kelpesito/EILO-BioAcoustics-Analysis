@@ -1,0 +1,25 @@
+{
+  "step": 21,
+  "structure": [
+    [
+      "aligned",
+      "misalign",
+      "<="
+    ],
+    [
+      "aligned",
+      "z_max",
+      ">="
+    ]
+  ],
+  "removed": "aligned:z_max",
+  "importance_criterion": "validation",
+  "removed_importance": {
+    "dS_val": -0.1916641540242827,
+    "dS_val_sd": 0.0504380077282407,
+    "dS_all": -0.21318055714389506,
+    "dQ_all": 0.020662864895085398,
+    "dFP_all": 1.113540104947526,
+    "strictness_mean": 0.4831168682696561
+  }
+}

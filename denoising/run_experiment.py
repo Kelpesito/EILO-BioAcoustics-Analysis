@@ -6,7 +6,7 @@ EVALUATION OF THE TRANSIENT REMOVAL FILTER (remove_noise)
 Runs the evaluation experiments of evaluation_denoise.ipynb from the terminal: loads the clean signals and the
 artifacts, generates the mixtures (get_mixes_1 / get_mixes_2, same code and constants as the notebook) and processes
 them in parallel with run_experiment (src/evaluation/evaluation.py, one worker process per CPU core by default),
-with the constants of remove_noise of a configuration (src/optimization/configs.py).
+with the constants of remove_noise of a configuration (src/optimization/configs.py; C3 also sets its click rules).
     - Experiment 1: insertion of a single artifact (+ controls without artifact)
     - Experiment 2: insertion of several artifacts (paired subsets, equal / unequal SNR) + idempotence (+ controls)
 
@@ -14,9 +14,11 @@ Requires:
     denoising/audio/{id}.wav
         The 38 clean signals and the 32 fragments the artifacts are cut from
     denoising/results/optimization/candidates/search/all.json
-        C1 (search_candidates.py), only for the configurations C1 and C2
+        C1 (search_candidates.py), only for the configurations C1, C2 and C3
     denoising/results/optimization/features/search/{width, isolation, impulsiveness}/all.json
-        C2' (search_features.py), only for the configuration C2
+        C2' (search_features.py), only for the configurations C2 and C3
+    denoising/results/optimization/thresholds/grid/all.json
+        Click rules of C3 (grid_thresholds.py), only for the configuration C3
 
 Generates:
     denoising/results/experiments/{config}/experiment_{1, 2}.csv
@@ -25,7 +27,7 @@ Generates:
 Execution:
     python denoising/run_experiment.py -e <experiment> [-c <config>] [-p <processes>]
         - experiment: 1 or 2
-        -c, --config: baseline (default constants of remove_noise), C1 or C2 (default: baseline)
+        -c, --config: baseline (default constants of remove_noise), C1, C2 or C3 (default: baseline)
         -p, --processes: number of worker processes (default: as many as CPU cores)
 """
 
@@ -332,7 +334,8 @@ def main():
     parser.add_argument("-e", "--experiment", required=True, type=int, choices=[1, 2],
                         help="Experiment to run: 1 (single artifact) or 2 (several artifacts + idempotence)")
     parser.add_argument("-c", "--config", choices=CONFIGS, default="baseline",
-                        help="Configuration of the constants of remove_noise: baseline, C1 or C2 (default: baseline)")
+                        help="Configuration of the constants of remove_noise: baseline, C1, C2 or C3 "
+                             "(default: baseline)")
     parser.add_argument("-p", "--processes", type=int, default=None,
                         help="Number of worker processes (default: as many as CPU cores)")
     args = parser.parse_args()

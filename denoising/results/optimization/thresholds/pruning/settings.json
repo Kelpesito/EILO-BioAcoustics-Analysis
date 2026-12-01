@@ -1,0 +1,8 @@
+{
+  "trials": 500,
+  "startup": 50,
+  "seed": 42,
+  "importance": "validation",
+  "lam": 0.21,
+  "config": "C2"
+}

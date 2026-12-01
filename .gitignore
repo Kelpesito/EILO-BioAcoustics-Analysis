@@ -35,6 +35,8 @@ denoising/results/optimization/features/search/*/*.db
 denoising/results/optimization/features/search/*/*.log
 denoising/results/optimization/thresholds/*.db
 denoising/results/optimization/thresholds/*.log
+denoising/results/optimization/thresholds/pruning/*.log
+denoising/results/optimization/thresholds/grid/*.log
 
 # Don't ignore the fragments of the denoising evaluation (clean signals and artifacts of evaluation_denoise.ipynb)
 !denoising/audio/*.wav

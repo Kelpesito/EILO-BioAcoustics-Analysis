@@ -1,0 +1,13 @@
+{
+  "step": 22,
+  "structure": [
+    [
+      "aligned",
+      "misalign",
+      "<="
+    ]
+  ],
+  "removed": null,
+  "importance_criterion": "validation",
+  "removed_importance": null
+}

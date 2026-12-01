@@ -1,0 +1,120 @@
+{
+  "step": 2,
+  "structure": [
+    [
+      "broadband",
+      "bands",
+      ">="
+    ],
+    [
+      "broadband",
+      "r_med",
+      ">="
+    ],
+    [
+      "broadband",
+      "z_max",
+      ">="
+    ],
+    [
+      "broadband",
+      "isolation",
+      ">="
+    ],
+    [
+      "impulsive",
+      "z_max",
+      ">="
+    ],
+    [
+      "impulsive",
+      "bands",
+      ">="
+    ],
+    [
+      "impulsive",
+      "isolation",
+      "<="
+    ],
+    [
+      "impulsive",
+      "width_med",
+      "<="
+    ],
+    [
+      "impulsive",
+      "width_max",
+      "<="
+    ],
+    [
+      "impulsive",
+      "misalign",
+      "<="
+    ],
+    [
+      "transient",
+      "isolation",
+      ">="
+    ],
+    [
+      "transient",
+      "bands",
+      ">="
+    ],
+    [
+      "transient",
+      "r_med",
+      ">="
+    ],
+    [
+      "transient",
+      "z_max",
+      ">="
+    ],
+    [
+      "transient",
+      "width_med",
+      "<="
+    ],
+    [
+      "transient",
+      "width_max",
+      "<="
+    ],
+    [
+      "transient",
+      "misalign",
+      "<="
+    ],
+    [
+      "aligned",
+      "misalign",
+      "<="
+    ],
+    [
+      "aligned",
+      "bands",
+      ">="
+    ],
+    [
+      "aligned",
+      "z_max",
+      ">="
+    ],
+    [
+      "aligned",
+      "isolation",
+      ">="
+    ]
+  ],
+  "removed": "aligned:bands",
+  "importance_criterion": "validation",
+  "removed_importance": {
+    "dS_val": 0.0008193289157750972,
+    "dS_val_sd": 0.003141091673875702,
+    "dS_all": -0.011757699183456483,
+    "dQ_all": 0.008022285824039743,
+    "dFP_all": 0.09419040479760113,
+    "strictness_mean": 0.25925925925925924
+  }
+}

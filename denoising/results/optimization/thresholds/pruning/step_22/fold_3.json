@@ -1,0 +1,119 @@
+{
+  "step": 22,
+  "run": "fold_3",
+  "config": "C2",
+  "lam": 0.21,
+  "n_trials": 500,
+  "structure": [
+    [
+      "aligned",
+      "misalign",
+      "<="
+    ]
+  ],
+  "start_params": {
+    "aligned:misalign": 0.5411340794558508
+  },
+  "best": {
+    "trial": 183,
+    "start": false,
+    "params": {
+      "aligned:misalign": 0.5115655141598556
+    }
+  },
+  "train": {
+    "best": {
+      "S": 0.7166436645752406,
+      "Q": 0.9352541718216174,
+      "FP": 1.041002415458937,
+      "detection": 0.7871980676328506,
+      "click_candidates": 30961
+    },
+    "start": {
+      "S": 0.7164421116937103,
+      "Q": 0.9352555174908117,
+      "FP": 1.0419685990338163,
+      "detection": 0.7887077294685994,
+      "click_candidates": 31008
+    },
+    "v4": {
+      "S": 0.9053618384221915,
+      "Q": 0.919032128277264,
+      "FP": 0.06509661835748792,
+      "detection": 0.38146135265700454,
+      "click_candidates": 7396
+    }
+  },
+  "validation": {
+    "best": {
+      "S": 0.6692374633723734,
+      "Q": 0.9527374633723734,
+      "FP": 1.35,
+      "detection": 0.7833333333333332,
+      "click_candidates": 2637
+    },
+    "start": {
+      "S": 0.6692029237172712,
+      "Q": 0.9527029237172713,
+      "FP": 1.35,
+      "detection": 0.7858333333333333,
+      "click_candidates": 2640
+    },
+    "v4": {
+      "S": 0.9171526116191583,
+      "Q": 0.9171526116191583,
+      "FP": 0.0,
+      "detection": 0.2833333333333333,
+      "click_candidates": 340
+    }
+  },
+  "importance": {
+    "train": [
+      {
+        "condition": "aligned:misalign",
+        "case": "aligned",
+        "feature": "misalign",
+        "op": "<=",
+        "threshold": 0.5115655141598556,
+        "strictness": 0.9069880883345717,
+        "main": true,
+        "last": true,
+        "removable": true,
+        "S": 0.7291678959994369,
+        "Q": 0.7291678959994369,
+        "FP": 0.0,
+        "detection": 0.0,
+        "click_candidates": 0,
+        "dS": 0.01252423142419623,
+        "dQ": -0.20608627582218053,
+        "dFP": -1.041002415458937,
+        "d_detection": -0.7871980676328506,
+        "d_click_candidates": -30961
+      }
+    ],
+    "validation": [
+      {
+        "condition": "aligned:misalign",
+        "case": "aligned",
+        "feature": "misalign",
+        "op": "<=",
+        "threshold": 0.5115655141598556,
+        "strictness": 0.9069880883345717,
+        "main": true,
+        "last": true,
+        "removable": true,
+        "S": 0.7291689473495734,
+        "Q": 0.7291689473495734,
+        "FP": 0.0,
+        "detection": 0.0,
+        "click_candidates": 0,
+        "dS": 0.05993148397719994,
+        "dQ": -0.22356851602280003,
+        "dFP": -1.35,
+        "d_detection": -0.7833333333333332,
+        "d_click_candidates": -2637
+      }
+    ]
+  },
+  "minutes": 0.0199318528175354
+}

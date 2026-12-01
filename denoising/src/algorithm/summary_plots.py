@@ -64,7 +64,7 @@ CLICK_FILL = "rgba(220, 0, 0, 0.18)"  # Candidate spans classified as click (att
 KEPT_FILL = "rgba(0, 90, 200, 0.12)"  # Candidate spans that are not a click (kept)
 PASS_FILL = "rgb(205, 237, 205)"  # Table cells: rule met
 FAIL_FILL = "rgb(248, 248, 248)"  # Table cells: rule not met
-COMPARE = {">": operator.gt, ">=": operator.ge, "<=": operator.le}  # Operators of the click rules
+COMPARE = {">": operator.gt, ">=": operator.ge, "<=": operator.le, "<": operator.lt}  # Operators of the click rules
 
 # Spectrograms (plot_noise_removal)
 FMIN = 50  # Hz. Frequency range shown in the spectrograms (same as src/calculate_rtf.py)
@@ -2081,6 +2081,8 @@ def plot_click_criteria(fs: float, details: dict) -> go.Figure:
     t = np.arange(len(original)) / fs
     rules = {"broadband": "1. Broadband click", "impulsive": "2. Impulsive click",
              "transient": "3. Isolated transient", "aligned": "4. Aligned transient", "border": "At border"}
+    if candidates:  # Only the rules of the candidates (other click rules: remove_noise.RULES)
+        rules = {r: rules.get(r, r) for r in candidates[0]["conditions"]}
 
     # Text of each rule (one condition per line)
     def rule_text(c: dict, rule: str, sep: str) -> str:

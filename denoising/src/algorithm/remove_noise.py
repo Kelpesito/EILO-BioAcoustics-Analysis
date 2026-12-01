@@ -101,7 +101,13 @@ HUBER_ITER = 10  # IRLS iterations
 Z_WIN = 0.1  # s. Window of the local scale of the prediction error
 Z_STEP = 0.005  # s. The local scale is computed every Z_STEP and interpolated
 EPS = np.finfo(float).eps
-COMPARE = {">": operator.gt, ">=": operator.ge, "<=": operator.le}  # Operators of the click rules
+COMPARE = {">": operator.gt, ">=": operator.ge, "<=": operator.le, "<": operator.lt}  # Operators of the click rules
+# Click rules (see find_click_events). None -> the rules of v4, with the thresholds of the constants above (broadband,
+# impulsive, transient and aligned). Otherwise, other rules: case -> list of conditions (feature, operator, threshold),
+# a feature of FEATURE_NAMES (widths in s), e.g. {"broadband": [("bands", ">=", 3), ("r_med", ">=", 12.8)],
+# "impulsive": [("z_max", ">=", 6.9)]} (C3 of parameter_optimization.ipynb). The border rule (z_max > Z_EDGE) is
+# always applied
+RULES = None
 
 
 def local_reference(env: np.ndarray, lb: int, ub: int, step: int = 1) -> np.ndarray:
@@ -793,6 +799,7 @@ def find_click_events(mask: np.ndarray, envelope: np.ndarray, ratio: np.ndarray,
       r_med >= R_MED_ALIGNED and isolation >= ISOLATION_ALIGNED. The alignment of the band peaks is the
       evidence of a single impulse that lets the rule accept clicks wider than MAX_WIDTH (thumps, short
       scrapes) or present only in the low bands (thumps), which the broadband rule misses
+    These are the rules of v4 (RULES = None); RULES can set other cases and conditions on the same features.
     Spans touching the fragment borders (EDGE_CLICK) are only clicks if also z_max > Z_EDGE: their real
     duration is unknown (e.g. an adventitious sound cut by the annotation).
     Inside a click span, only the detections of each band (mask after the long-event protection) are
@@ -862,27 +869,30 @@ def find_click_events(mask: np.ndarray, envelope: np.ndarray, ratio: np.ndarray,
         a, b, f = cand["a"], cand["b"], cand["features"]
 
         # Conditions of each rule: (metric, value, operator, threshold). A rule is met if all its conditions are
-        conditions = {
-            "broadband": [("bands", f["bands"], ">=", MIN_BANDS), ("r_med", f["r_med"], ">=", R_MED),
-                          ("width_med", f["width_med"], "<=", MAX_WIDTH)],
-            "impulsive": [("z_max", f["z_max"], ">", Z_CLICK), ("r_max", f["r_max"], ">", R_CLICK),
-                          ("width_med", f["width_med"], "<=", MAX_WIDTH_IMPULSIVE),
-                          ("isolation", f["isolation"], ">=", ISOLATION_IMPULSIVE)],
-            "transient": [("r_max", f["r_max"], ">=", R_TRANSIENT),
-                          ("width_max", f["width_max"], "<=", MAX_WIDTH_TRANSIENT),
-                          ("isolation", f["isolation"], ">=", ISOLATION)],
-            "aligned": [
-                ("bands", f["bands"], ">=", MIN_BANDS_FEW), ("misalign", f["misalign"], "<=", MAX_MISALIGN),
-                ("width_med", f["width_med"], "<=", MAX_WIDTH_ALIGNED),
-                ("r_med", f["r_med"], ">=", R_MED_ALIGNED),
-                ("isolation", f["isolation"], ">=", ISOLATION_ALIGNED)
-            ],
-            "border": [("z_max", f["z_max"], ">", Z_EDGE)] if f["at_border"] else [],  # Not at a border -> always met
-        }
+        if RULES is None:  # Rules of v4
+            conditions = {
+                "broadband": [("bands", f["bands"], ">=", MIN_BANDS), ("r_med", f["r_med"], ">=", R_MED),
+                              ("width_med", f["width_med"], "<=", MAX_WIDTH)],
+                "impulsive": [("z_max", f["z_max"], ">", Z_CLICK), ("r_max", f["r_max"], ">", R_CLICK),
+                              ("width_med", f["width_med"], "<=", MAX_WIDTH_IMPULSIVE),
+                              ("isolation", f["isolation"], ">=", ISOLATION_IMPULSIVE)],
+                "transient": [("r_max", f["r_max"], ">=", R_TRANSIENT),
+                              ("width_max", f["width_max"], "<=", MAX_WIDTH_TRANSIENT),
+                              ("isolation", f["isolation"], ">=", ISOLATION)],
+                "aligned": [
+                    ("bands", f["bands"], ">=", MIN_BANDS_FEW), ("misalign", f["misalign"], "<=", MAX_MISALIGN),
+                    ("width_med", f["width_med"], "<=", MAX_WIDTH_ALIGNED),
+                    ("r_med", f["r_med"], ">=", R_MED_ALIGNED),
+                    ("isolation", f["isolation"], ">=", ISOLATION_ALIGNED)
+                ],
+            }
+        else:  # Other rules (RULES)
+            conditions = {case: [(feature, f[feature], op, threshold) for feature, op, threshold in conds]
+                          for case, conds in RULES.items()}
+        conditions["border"] = [("z_max", f["z_max"], ">", Z_EDGE)] if f["at_border"] else []  # Not at a border -> met
         passed = {rule: all(COMPARE[op](value, threshold) for _, value, op, threshold in conds)
                   for rule, conds in conditions.items()}
-        is_click = (passed["broadband"] or passed["impulsive"] or passed["transient"]
-                    or passed["aligned"]) and passed["border"]
+        is_click = any(passed[rule] for rule in conditions if rule != "border") and passed["border"]
         if is_click:
             click_span[a:b] = True
         candidates.append(dict(start=a / fs, end=min(b, N) / fs, conditions=conditions, passed=passed,
