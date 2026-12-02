@@ -144,6 +144,11 @@ EILO-BioAcoustics-Analysis/
 ---
 
 ## 📝 Changelog
+- **v2.3.21**
+    - Phase 5 (validation) of the parameter optimization of the denoising algorithm:
+        - Comparison: full run of C4, figure of the paired comparisons with their significance and results.
+        - Generalization: optimism of each comparison on each test set, with a joint bootstrap of the clean signals and the artifacts.
+
 - **v2.3.20**
     - Phase 5 (validation) of the parameter optimization of the denoising algorithm:
         - Removed the sensitivity to λ.

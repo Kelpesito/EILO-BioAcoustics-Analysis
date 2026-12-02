@@ -812,9 +812,55 @@ and $S = \frac{1}{|\mathcal{C}|}\sum_{c\in\mathcal{C}} S_c = \frac{1}{|\mathcal{
 
 > Each test is conditional on the other factor: the test over the clean signals holds the artifacts of the set fixed, and vice versa. The false positives depend on the clean signal, so a change of $FP$ shifts every $\Delta S_a$ by about the same amount. The bootstrap CI includes both sources of variability.
 
+**Results:**
+
+| $S$ | Tuning | Test | New signals | New artifacts |
+|:--|:--:|:--:|:--:|:--:|
+| **Baseline** | 0.8987 | 0.8918 | 0.8942 | 0.9003 |
+| **C2** | 0.9089 | 0.9066 | 0.9067 | 0.9107 |
+| **C3** | 0.9151 | 0.9076 | 0.9059 | 0.9154 |
+| **C4** | 0.9259 | 0.9165 | 0.9156 | 0.9263 |
+
+| $\Delta S$ [95 % CI] | Tuning | Test | New signals | New artifacts |
+|:--|:--:|:--:|:--:|:--:|
+| **C2 − baseline** | +0.010 [−0.008, +0.031] | +0.015 [−0.020, +0.053] | +0.013 [−0.020, +0.054] | +0.010 [−0.009, +0.032] |
+| **C3 − C2** | +0.006 [−0.001, +0.018] | +0.001 [−0.004, +0.006] | −0.001 [−0.006, +0.005] | +0.005 [−0.005, +0.017] |
+| **C4 − C3** | +0.011 [+0.009, +0.013] | +0.009 [+0.004, +0.013] | +0.010 [+0.006, +0.013] | +0.011 [+0.009, +0.013] |
+| **C4 − baseline** | +0.027 [+0.008, +0.048] | +0.025 [−0.009, +0.061] | +0.021 [−0.012, +0.063] | +0.026 [+0.007, +0.047] |
+
+- **P\* vs the current version:** +0.021 to +0.027 on every set; the CI excludes 0 with the 29 tuning clean signals (tuning, new artifacts), not with the 9 test ones. The clean signals that improve / worsen are 17/12, 6/3, 4/5 and 16/13 (Wilcoxon not significant): the gain of the mean comes from a few signals whose false positives disappear (Rhonchi in tuning 0.156 → 0.004, Normal in test 0.228 → 0).
+- **Phase 4 is the robust part:** C4 − C3 is the only comparison whose CI excludes 0 on every set, with 28 of 29 clean signals improving on tuning and new artifacts (Holm p 3e-7) and 8 of 9 on test and new signals ($\Delta FP = 0$: all quality at −30 and −20 dB).
+- **Phases 2 and 3 are noisy:** C2 − baseline lowers $FP$ with $\Delta Q$ ≈ 0, and more clean signals worsen than improve (11/18 on tuning: less detection at −10 and −5 dB). C3 − C2 improves tuning and new artifacts, but not the new clean signals (test +0.001, new signals −0.001).
+- **Stridor:** with C2–C4 the false positives of the Stridor test signals triple (test 0.058 → 0.189, new signals 0.073 → 0.223), while those of Normal disappear.
+- **Per SNR (vs the baseline):** C4 trades −10 dB (detection 0.66 → 0.62 on tuning and 0.64 → 0.54 on test; $Q_s$ 0.85 → 0.81 and 0.84 → 0.80) for −30 and −20 dB ($Q_s$ at −30 dB 0.78 → 0.88 and 0.73 → 0.86).
+- **Not seen by $S$:** over-attenuation of the strong artifacts (local RMS error −7/−8 % at −30 dB), and at 5–20 dB, when C3/C4 detect in the zone of a weak artifact, a median local RMS error of −75/−80 % on test (baseline −20/−40 %): most of the signal of the zone is removed (probably a loud event of the clean signal next to the artifact), which is neither a false positive nor penalized by the saturated $q$.
+- **Significance:** with 9 clean signals the smallest exact Wilcoxon p is 0.0039, so after Holm the tests over the signals of test and new signals can hardly reach 0.05 (lack of power). The tests over the artifacts are significant in most comparisons through the common shift of $FP$; only in C4 − C3 ($\Delta FP = 0$) do they measure the quality.
+
 #### 5.2. Generalization
 
-- The optimism is the ΔS of the tuning set minus the ΔS of the test sets (test, new signals and new artifacts).
+Optimism of each comparison of [5.1](#51-comparison) on each test set: how much less it improves on new data than on the tuning set.
+
+$$
+\textbf{Optimism:}\quad O_T = \Delta S_{\text{tune}} - \Delta S_T, \qquad T \in \{\text{test}, \text{new signals}, \text{new artifacts}\}
+$$
+
+- $O_T > 0$: smaller improvement on $T$; $O_T \approx 0$: it generalizes. The same for the parts of $S$, with the improvement of $FP$ as $-\Delta FP$, so that $O_T^{S} = O_T^{Q} + \lambda\, O_T^{-FP}$.
+- **95 % CI:** the four sets are blocks of the same matrix of the full run (clean signal × artifact), so one bootstrap resamples all the clean signals and all the artifacts, each one within its part of the split (tune / test, independently), and the same replicate gives $\Delta S_{\text{tune}}$ and $\Delta S_T$ (2000 replicates, percentile interval).
+
+**Results** (optimism of $\Delta S$ [95 % CI]):
+
+| | Test | New signals | New artifacts |
+|:--|:--:|:--:|:--:|
+| **C2 − baseline** | −0.005 [−0.046, +0.036] | −0.002 [−0.046, +0.036] | −0.000 [−0.009, +0.008] |
+| **C3 − C2** | +0.005 [−0.004, +0.017] | +0.007 [−0.001, +0.019] | +0.002 [−0.005, +0.009] |
+| **C4 − C3** | +0.002 [−0.003, +0.007] | +0.001 [−0.003, +0.005] | −0.000 [−0.002, +0.002] |
+| **C4 − baseline** | +0.002 [−0.038, +0.042] | +0.006 [−0.040, +0.045] | +0.001 [−0.007, +0.011] |
+
+- **No significant optimism of $S$:** P\* improves the new data about as much as the tuning set, but with the 9 test clean signals the CI is about ±0.04, as large as the gain: the generalization to new clean signals cannot be confirmed with these data.
+- **Phase 3 has the largest optimism** (C3 − C2: +0.005 on test, +0.007 on new signals), all through the false positives ($-\Delta FP$ +0.024 and +0.025): the rules learned which events of the tuning clean signals must not be removed, as the [nested cross-validation](#32-provisional-optimization) showed.
+- **Phase 4 generalizes:** optimism ≤ 0.002 with narrow CI on every set.
+- **New artifacts:** optimism ≈ 0 for every comparison, with narrow CI. Only $-\Delta FP$ of C4 − baseline excludes 0 (+0.025 [+0.001, +0.062]), compensated by a larger $\Delta Q$.
+- **Limiting factor:** the 9 clean signals of the test set; the uncertainty comes from their false positives, which depend on a few signals.
 
 #### 5.3. Evaluation experiments
 
