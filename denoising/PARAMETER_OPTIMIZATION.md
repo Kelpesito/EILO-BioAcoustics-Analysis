@@ -165,8 +165,6 @@ where:
 
 If $\bar{q}^{\text{det}}_{s^*}$ is close to 1, both values of $\lambda$ are almost equal and the approximation can be kept.
 
-Its effect on the rule selection is studied in [5.1](#51-sensitivity-to-lambda).
-
 #### 0.3. Baseline
 
 Compute the Score, Q and FP on the tuning set, with the $\lambda$ of [0.2](#02-penalty-lambda).
@@ -790,20 +788,35 @@ Nested cross-validation, best configuration of each fold − C3 (mean ± SD over
 
 ### 5️⃣ Phase 5 — Validation
 
-#### 5.1. Sensitivity to $\lambda$
+#### 5.1. Comparison
 
-- Study the rule selection as a function of the value of $\lambda$.
+Paired comparison of the configurations with a full run of experiment 1 (the same mixtures with each one): **baseline** (current version), **C2**, **C3** and **C4** (P\*), on the four sets of [0.1](#01-tuningtest-split), with $\lambda = 0.21$. Comparisons: each phase with the previous one (C2 − baseline, C3 − C2, C4 − C3) and P\* with the current version (C4 − baseline).
 
-#### 5.2. Comparison
+**Score of each clean signal and of each artifact:** every artifact is inserted into every clean signal at every SNR, so $S$ is the mean over the pairs $(a, c)$ of
 
-- S (Q, FP) for different values of $\lambda$.
-- Wilcoxon signed-rank test, 95 % bootstrap CI of ΔS and number of signals that improve.
+$$
+\textbf{Pair:}\quad S_{a,c} = \frac{1}{|\mathcal{S}|}\sum_{s\in\mathcal{S}}\left(\bar{q}_{s,a,c} - \lambda\,\bar{n}^{\text{false}}_{s,a,c}\right)
+$$
 
-#### 5.3. Generalization
+$$
+\textbf{Clean signal:}\quad S_c = \frac{1}{|\mathcal{A}|}\sum_{a\in\mathcal{A}} S_{a,c}, \qquad
+\textbf{Artifact:}\quad S_a = \frac{1}{|\mathcal{C}|}\sum_{c\in\mathcal{C}} S_{a,c}
+$$
+
+and $S = \frac{1}{|\mathcal{C}|}\sum_{c\in\mathcal{C}} S_c = \frac{1}{|\mathcal{A}|}\sum_{a\in\mathcal{A}} S_a$.
+
+- **$\Delta S$, $\Delta Q$, $\Delta FP$** (new − reference) with their **95 % CI**: bootstrap grouped by clean signal and by artifact (both resampled independently, 2000 replicates, percentile interval).
+- **Clean signals that improve:** number of signals with $\Delta S_c > 0$ and $< 0$, and Wilcoxon signed-rank test of the $\Delta S_c$ (two-sided; signals without change dropped). The same with the artifacts ($\Delta S_a$).
+- **Multiple comparisons:** Holm adjustment over all the comparisons and sets (separately for signals and artifacts).
+- **Diagnostics:** detection, $Q_s$ and local RMS error of the detected artifacts per SNR, SNR at 50 % detection, false positives per label and NMSE of the controls.
+
+> Each test is conditional on the other factor: the test over the clean signals holds the artifacts of the set fixed, and vice versa. The false positives depend on the clean signal, so a change of $FP$ shifts every $\Delta S_a$ by about the same amount. The bootstrap CI includes both sources of variability.
+
+#### 5.2. Generalization
 
 - The optimism is the ΔS of the tuning set minus the ΔS of the test sets (test, new signals and new artifacts).
 
-#### 5.4. Evaluation experiments
+#### 5.3. Evaluation experiments
 
 - Generate the figures of experiment 1 and experiment 2 (see [evaluation_denoise.ipynb](README.md#evaluation_denoiseipynb--evaluation-of-the-algorithm)).
 

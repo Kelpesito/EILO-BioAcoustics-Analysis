@@ -320,7 +320,7 @@ Terminal versions of the heavy parts of the notebooks (e.g. for the HPC), **in o
 
 | Step | Script | Notebook (sections) | Requires | Output |
 |:----:|:-------|:--------------------|:---------|:-------|
-| **1** | `run_experiment.py` | evaluation (4, 5.1, 6.1); optimization (5.6, `C2`; 6.7, `C3`) | `audio/`; 6 (`C1`); 8 (`C2`); 11 (`C3`); 12 (`C4`) | `results/experiments/<config>/experiment_{1,2}.csv` |
+| **1** | `run_experiment.py` | evaluation (4, 5.1, 6.1); optimization (5.6, `C2`; 6.7, `C3`; 8.1, `C4`) | `audio/`; 6 (`C1`); 8 (`C2`); 11 (`C3`); 12 (`C4`) | `results/experiments/<config>/experiment_{1,2}.csv` |
 | **2** | `save_figures.py` | evaluation (5.4, 6.4) | step 1 (same configuration) | `results/figures/<config>/experiment_{1,2}/` |
 | **3** | `get_splits.py` | optimization (3.1) | — | `splits/` |
 | **4** | `get_candidates.py` | optimization (4.1–4.2) | steps 1, 3 | `results/optimization/candidates/<name>/` |
@@ -597,7 +597,7 @@ denoising/
 │   ├── cv_clean_folds.csv                   # clean_id, label, fold (1-5) of the tuning clean signals
 │   └── cv_artifact_folds.csv                # art_id, art_duration_ms, fold (1-5) of the tuning artifacts
 └── results/
-    ├── experiments/<config>/        ← step 1: experiment_1.csv, experiment_2.csv (baseline, C2, C3)
+    ├── experiments/<config>/        ← step 1: experiment_1.csv, experiment_2.csv (baseline, C2, C3, C4)
     ├── figures/<config>/            ← step 2: experiment_{1,2}/<name>.{png,svg,html}
     └── optimization/
         ├── candidates/
@@ -770,7 +770,9 @@ Optimization of the parameters of the algorithm, following [PARAMETER_OPTIMIZATI
    | **C4** | 0.015 | 16.5 ms | 454 ms | 0.9259 | 0.9322 | 0.030 |
 
    `G_FAC` ≈ 0 in every fold (the detections of the clicks are removed), `GAIN_SMOOTH` 15.8–17.0 ms, `LOCAL_BG` not determined (≈ inactive with `G_FAC` ≈ 0). The gain is at −30 and −20 dB ($Q_s$ +0.048 and +0.034) and is validated (best − C3 on validation +0.0105 ± 0.0031, 5/5 folds, no optimism). Costs not seen by $S$: over-attenuation of the detected artifacts at −30 and −20 dB (local RMS error −6.8 % and −2.0 %) and slightly more damage of the false positives (NMSE −8.7 → −8.1 dB); the residue at −10 and −5 dB falls from 21.9 % and 15.6 % to ~10 %.
-8. **Phase 5 — Validation:** sensitivity to λ, comparison and generalization.
+8. **Phase 5 — Validation:**
+    - **8.1. Comparison:** paired comparison of baseline, C2, C3 and C4 (P\*) on the four sets (tuning, test, new signals, new artifacts), with the full runs of experiment 1 (`run_experiment.py -e 1 -c <config>`; a missing configuration is skipped): each phase with the previous one and C4 − baseline. $\Delta S$, $\Delta Q$, $\Delta FP$ with their 95 % CI (bootstrap grouped by clean signal and by artifact), clean signals and artifacts that improve (score of each one, $S_c$ and $S_a$, whose mean is $S$) with the Wilcoxon signed-rank test and Holm adjustment; diagnostics per SNR and per label. Figures: scores of each configuration on each set, paired comparisons ($\Delta S$ with its CI, $\Delta S_c$, $\Delta S_a$) and detection, quality and local RMS error per SNR (tuning and test). Runs with only the imports cell.
+    - **8.2. Generalization:** optimism (ΔS of the tuning set − ΔS of the test sets). 🚧 Pending.
 
 ---
 

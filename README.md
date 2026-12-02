@@ -144,6 +144,11 @@ EILO-BioAcoustics-Analysis/
 ---
 
 ## 📝 Changelog
+- **v2.3.20**
+    - Phase 5 (validation) of the parameter optimization of the denoising algorithm:
+        - Removed the sensitivity to λ.
+        - Preparation of comparison of baseline, C2, C3 and C4 on the tuning and test sets: ΔS with bootstrap CI, Wilcoxon signed-rank test over the clean signals and the artifacts.
+
 - **v2.3.19**
     - Phase 4 (attenuation) of the parameter optimization of the denoising algorithm: done.
         - Results of `denoising/search_attenuation.py` → C4.
