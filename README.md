@@ -144,10 +144,15 @@ EILO-BioAcoustics-Analysis/
 ---
 
 ## 📝 Changelog
+- **v2.3.19**
+    - Phase 4 (attenuation) of the parameter optimization of the denoising algorithm: done.
+        - Results of `denoising/search_attenuation.py` → C4.
+        - Updated `denoising/parameter_optimization.ipynb`: 7. Phase 4: Attenuation.
+
 - **v2.3.18**
     - Phase 4 (attenuation) of the parameter optimization of the denoising algorithm:
         - New script `denoising/search_attenuation.py`: Bayesian search of `G_FAC`, `GAIN_SMOOTH` and `LOCAL_BG` maximizing S.
-        - New modules `denoising/src/optimization/attenuation/attenuation_score.py` (S of a run of experiment 1) and `attenuation_search.py` (searc).
+        - New modules `denoising/src/optimization/attenuation/attenuation_score.py` (S of a run of experiment 1) and `attenuation_search.py` (search).
         - New configuration `C4` in `denoising/src/optimization/configs.py`.
     - `denoising/src/algorithm/remove_noise.py`: attenuation and reconstruction extracted into `attenuate`.
 

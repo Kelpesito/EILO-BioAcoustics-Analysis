@@ -743,7 +743,7 @@ All three in linear scale.
 2. **Cross-validation:** 5-fold nested cross-validation (folds of phase 1) → 5 configurations + 5 values of $S$ on validation, compared with C3 (scores of its full run).
 3. **Choice:** the configuration with the highest $S$; that of the run on the whole tuning set is **C4**.
 
-> **Check:** the first configuration (C3) gives the $S$ of the full run of C3 (0.9151 on the whole tuning set).
+> **Check:** the first configuration (C3) gives the $S$ of the full run of C3 (0.9151 on the whole tuning set): |Δ| ≤ 1e-16 in every run.
 
 **Diagnostics** of each configuration:
 
@@ -757,6 +757,34 @@ All three in linear scale.
 - $S$ vs value of each parameter.
 - Nested cross-validation: best − C3 on the training and validation mixtures of each fold, optimism, and mean ± SD over the folds; stability of the parameters across the folds.
 - **C4:** C3 with the attenuation of C4. These are the final parameters, **P\***, validated in [Phase 5](#5️⃣-phase-5--validation).
+
+**Results** (tuning set, $\lambda = 0.21$):
+
+| | `G_FAC` | `GAIN_SMOOTH` | `LOCAL_BG` | $S$ | $Q$ | $FP$ |
+|:--|:--:|:--:|:--:|:--:|:--:|:--:|
+| **C3** | 1.5 | 5 ms | 50 ms | 0.9151 | 0.9214 | 0.030 |
+| **C4** | 0.015 | 16.5 ms | 454 ms | 0.9259 | 0.9322 | 0.030 |
+| **Folds** | 0.006–0.09 | 15.8–17.0 ms | 260–469 ms | | | |
+
+| | −30 dB | −20 dB | −10 dB | −5 dB | 0 dB |
+|:--|:--:|:--:|:--:|:--:|:--:|
+| $Q_s$ (C3 → C4) | 0.832 → 0.881 | 0.859 → 0.893 | 0.807 → 0.812 | 0.876 → 0.877 | 0.998 → 0.998 |
+| Local RMS error (median, C3 → C4) | 0.0 → −6.8 % | 0.3 → −2.0 % | 21.9 → 10.1 % | 15.6 → 10.3 % | 1.3 → 0.5 % |
+
+Nested cross-validation, best configuration of each fold − C3 (mean ± SD over the folds):
+
+| | Training | Validation | Optimism |
+|:--|:--:|:--:|:--:|
+| $\Delta S$ | +0.0108 ± 0.0007 | +0.0105 ± 0.0031 | +0.0004 ± 0.0038 |
+
+- **C4 removes the clicks instead of attenuating them:** `G_FAC` is at the lower limit of its range in every run, so the bands are set almost to 0 inside the detections of the clicks. The best $S$ decreases monotonically with `G_FAC` (0.9259 below 0.1, 0.9237 at 0.5–1, 0.9196 at 1–1.5).
+- **Gain:** $S$ +0.0108, all through $Q$, mostly at −30 and −20 dB ($Q_s$ +0.048 and +0.034); +0.006 at −10 dB, ~0 at −5 dB and slightly negative from 0 to 10 dB (≥ −0.0008).
+- **Validated:** better than C3 on validation in the 5 folds, with no optimism (unlike the thresholds of [3.2](#32-provisional-optimization)).
+- **`GAIN_SMOOTH`:** a clear optimum; the best $S$ is within 0.0002 of C4 between 10 and 22 ms, −0.001 below 10 ms and −0.002 between 22 and 30 ms.
+- **`LOCAL_BG` is not determined:** with `G_FAC` ≈ 0 the gain $\min(1, \texttt{G\_FAC}\cdot\text{reference}/\text{envelope})$ is ≈ 0 whatever the reference: the best configurations span 220–450 ms with $S$ within 0.0001.
+- **Residue at −10 and −5 dB:** the local RMS error falls to ~10 %, but not to 0 even when the detections are removed: the attenuation only acts inside the detections of each band.
+- **Over-attenuation:** at −30 and −20 dB the detected artifacts are left below the clean signal (local RMS error −6.8 % and −2.0 %): the signal under the artifact is removed too, which $S$ does not penalize (see the limits of $S$ above).
+- **False positives:** their damage increases a little (NMSE out of the zone of the mixtures with false positives −8.7 → −8.1 dB; it decreases as `G_FAC` increases). The NMSE of the controls does not change (−59.1 dB): only 1 of the 29 controls has a false positive.
 
 ---
 
@@ -787,5 +815,5 @@ All three in linear scale.
 - [x] **Phase 1** — Candidate generation
 - [x] **Phase 2** — Feature definition
 - [x] **Phase 3** — Rule selection
-- [ ] **Phase 4** — Attenuation
+- [x] **Phase 4** — Attenuation
 - [ ] **Phase 5** — Validation

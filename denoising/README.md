@@ -238,6 +238,8 @@ A candidate is a **click** (attenuated) if it meets **all the conditions of any*
 
 > `K` decides **where** to act, `G_FAC` **how much**: `G_FAC = 0` leaves gaps, `1` leaves the event at the background median, `1.5` approximately at the respiratory sound level, `K` almost does not attenuate.
 
+**C4**, the attenuation chosen by the [parameter optimization](PARAMETER_OPTIMIZATION.md#4️⃣-phase-4--attenuation) (configuration `C4`: C3 + `G_FAC` = 0.015, `GAIN_SMOOTH` = 16.5 ms, `LOCAL_BG` = 454 ms; on the tuning set, $S$ = 0.9259 vs 0.9151 with C3, not yet validated on the test set), **removes** the detections of the clicks instead of attenuating them (`G_FAC` ≈ 0): the signal under the strong artifacts is removed too.
+
 ### ⚙️ Parameters
 
 All the thresholds were **selected by eye**, pending their optimization ([PARAMETER_OPTIMIZATION.md](PARAMETER_OPTIMIZATION.md)).
@@ -760,7 +762,14 @@ Optimization of the parameters of the algorithm, following [PARAMETER_OPTIMIZATI
       Fewer false positives (Wheeze 0.083 → 0.003) and more detections between −10 and 10 dB. The candidate table of C2 with the rules of C3 reproduces the detection and the false positives of the full run (100 %); $S$ is 0.003 below $\hat{S}$, all in $Q$ at −10 and −5 dB: the new detections are attenuated worse than those of C2 (local RMS error of the detected artifacts: 21.9 % and 15.6 % vs 5.3 % and ~0 %).
 
     Each section of phase 3 from 6.5 on runs with only the imports cell.
-7. **Phase 4 — Attenuation** ([script 12](#1️⃣2️⃣-search-of-the-attenuation--search_attenuationpy)): Bayesian search of `G_FAC`, `GAIN_SMOOTH` and `LOCAL_BG` maximizing $S$ (each configuration = experiment 1), nested cross-validation → C4. 🚧 Pending.
+7. **Phase 4 — Attenuation** ([script 12](#1️⃣2️⃣-search-of-the-attenuation--search_attenuationpy)): Bayesian search of `G_FAC`, `GAIN_SMOOTH` and `LOCAL_BG` maximizing $S$ (each configuration = experiment 1), nested cross-validation → C4. Summary (C4, scores of C3 and C4 globally and per SNR, check of $S$ of C3, best configuration of each run, cross-validation) and figures: history of the search, $S$ and diagnostics (local RMS error at −30 and −10 dB, NMSE of the false positives) vs value of each parameter, quality and local RMS error per SNR (C3 vs C4), and cross-validation and stability of the parameters. The section runs with only the imports cell.
+
+   | | `G_FAC` | `GAIN_SMOOTH` | `LOCAL_BG` | $S$ | $Q$ | $FP$ |
+   |:--|:--:|:--:|:--:|:--:|:--:|:--:|
+   | **C3** | 1.5 | 5 ms | 50 ms | 0.9151 | 0.9214 | 0.030 |
+   | **C4** | 0.015 | 16.5 ms | 454 ms | 0.9259 | 0.9322 | 0.030 |
+
+   `G_FAC` ≈ 0 in every fold (the detections of the clicks are removed), `GAIN_SMOOTH` 15.8–17.0 ms, `LOCAL_BG` not determined (≈ inactive with `G_FAC` ≈ 0). The gain is at −30 and −20 dB ($Q_s$ +0.048 and +0.034) and is validated (best − C3 on validation +0.0105 ± 0.0031, 5/5 folds, no optimism). Costs not seen by $S$: over-attenuation of the detected artifacts at −30 and −20 dB (local RMS error −6.8 % and −2.0 %) and slightly more damage of the false positives (NMSE −8.7 → −8.1 dB); the residue at −10 and −5 dB falls from 21.9 % and 15.6 % to ~10 %.
 8. **Phase 5 — Validation:** sensitivity to λ, comparison and generalization.
 
 ---
