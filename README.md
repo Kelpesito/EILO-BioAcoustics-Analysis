@@ -144,6 +144,15 @@ EILO-BioAcoustics-Analysis/
 ---
 
 ## 📝 Changelog
+- **v2.3.22**
+    - Phase 5 (validation) of the parameter optimization of the denoising algorithm: done.
+        - Evaluation experiments: experiments 1 and 2 with C4 and comparison with the baseline.
+    - `denoising/parameter_optimization.ipynb`: each figure is saved and shown in `denoising/README.md`.
+    - `denoising/src/evaluation/evaluation_plots.py`: 
+        - `plot_conservation` no longer fails when a class of the clean signal (or the control) has no detections out of the zone (e.g. `Normal` with C4): it stays in the legend, without points.
+        - The legend of the panel "NMSE out of zone vs false positives per class" is now above the panel (as the one of "NMSE out of zone vs SNR per class"): inside, it hid the last boxes.
+        - Figures `conservation` of baseline and C4 regenerated.
+
 - **v2.3.21**
     - Phase 5 (validation) of the parameter optimization of the denoising algorithm:
         - Comparison: full run of C4, figure of the paired comparisons with their significance and results.

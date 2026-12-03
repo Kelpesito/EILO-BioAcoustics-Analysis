@@ -55,7 +55,7 @@ Development of the **transient removal filter** of **EILO-BioAcoustics-Analysis*
 
 ```
 denoising/
-├── assets/                        ← summary figures of the example and result figures of the evaluation (used in this file)
+├── assets/                        ← summary figures of the example, result figures of the evaluation (baseline: exp{1,2}_<name>.png; C4: C4_exp{1,2}_<name>.png) and figures of the parameter optimization (optimization_<NN>_<name>.png; used in this file)
 ├── audio/                         ← the 70 fragments of the evaluation (38 clean signals + 32 artifact sources)
 ├── README.md                      ← this file
 ├── PARAMETER_OPTIMIZATION.md      ← plan of the parameter optimization (score + phases 0–5)
@@ -63,7 +63,7 @@ denoising/
 ├── denoise_soundwaveletSWT.ipynb  ← original filter + current version of the algorithm + example
 ├── denoise_summary_plots.ipynb    ← development of the interactive (plotly) summary figures
 ├── evaluation_denoise.ipynb       ← evaluation experiments of the algorithm
-├── parameter_optimization.ipynb   ← parameter optimization of the algorithm (in progress)
+├── parameter_optimization.ipynb   ← parameter optimization of the algorithm
 ├── run_experiment.py              ← script 1: experiment 1 or 2 of the evaluation
 ├── save_figures.py                ← script 2: result figures of the experiments
 ├── get_splits.py                  ← script 3: tuning/test split and folds of the cross-validation
@@ -238,7 +238,7 @@ A candidate is a **click** (attenuated) if it meets **all the conditions of any*
 
 > `K` decides **where** to act, `G_FAC` **how much**: `G_FAC = 0` leaves gaps, `1` leaves the event at the background median, `1.5` approximately at the respiratory sound level, `K` almost does not attenuate.
 
-**C4**, the attenuation chosen by the [parameter optimization](PARAMETER_OPTIMIZATION.md#4️⃣-phase-4--attenuation) (configuration `C4`: C3 + `G_FAC` = 0.015, `GAIN_SMOOTH` = 16.5 ms, `LOCAL_BG` = 454 ms; on the tuning set, $S$ = 0.9259 vs 0.9151 with C3, not yet validated on the test set), **removes** the detections of the clicks instead of attenuating them (`G_FAC` ≈ 0): the signal under the strong artifacts is removed too.
+**C4**, the attenuation chosen by the [parameter optimization](PARAMETER_OPTIMIZATION.md#4️⃣-phase-4--attenuation) (configuration `C4`: C3 + `G_FAC` = 0.015, `GAIN_SMOOTH` = 16.5 ms, `LOCAL_BG` = 454 ms; on the tuning set, $S$ = 0.9259 vs 0.9151 with C3, +0.009 to +0.011 on every set of the [validation](PARAMETER_OPTIMIZATION.md#51-comparison)), **removes** the detections of the clicks instead of attenuating them (`G_FAC` ≈ 0): the signal under the strong artifacts is removed too, and the output is not idempotent (a second pass finds clicks in 20–32 % of the mixtures of experiment 2, baseline 3–9 %; see [5.3](PARAMETER_OPTIMIZATION.md#53-evaluation-experiments)).
 
 ### ⚙️ Parameters
 
@@ -598,7 +598,9 @@ denoising/
 │   └── cv_artifact_folds.csv                # art_id, art_duration_ms, fold (1-5) of the tuning artifacts
 └── results/
     ├── experiments/<config>/        ← step 1: experiment_1.csv, experiment_2.csv (baseline, C2, C3, C4)
-    ├── figures/<config>/            ← step 2: experiment_{1,2}/<name>.{png,svg,html}
+    ├── figures/
+    │   ├── <config>/                ← step 2: experiment_{1,2}/<name>.{png,svg,html}
+    │   └── optimization/            ← parameter_optimization.ipynb: <NN>_<name>.{png,svg,html} (the .png also in assets/)
     └── optimization/
         ├── candidates/
         │   ├── <name>/<set>.csv     ← step 4: one row per mixture (metrics of its candidates)
@@ -654,7 +656,7 @@ Artifacts are added to clean signals, where the expected result is known, and th
     - **Metrics** (`metrics_multi`): zones ±25 ms cut at the midpoint of the gap when they overlap (`artifact_zones`); *per artifact*: detection, `merged` (its click also touches another zone), SNR in / out (with that artifact alone), ΔSNR, `attenuated`, local amplitude errors; *per mixture*: detected artifacts (`n_detected`, `all_detected`), false clicks, NMSE out of the zones and **between** consecutive artifacts, global errors and global SNR.
     - **Idempotence:** every mixture is processed twice, f(f(x)): clicks of the second pass (`n_clicks_pass2`, in the zones), its change (`idem_nmse_db`), the metrics recomputed after the second pass (suffix `_pass2`), artifacts detected in either pass (`_any`) and global SNR before / after each pass (`snr_glob_*`).
     - **Execution:** `run_experiment(..., worker=process_mixture_multi)` → `results/experiments/baseline/experiment_2.csv` (tuples saved as JSON lists; `read_results` reads them back).
-6. **Results:** each figure is a function of the results table; the notebook saves it as `assets/exp{1,2}_<name>.png` (below) and [script 2](#2️⃣-result-figures--save_figurespy) saves its plotly version.
+6. **Results:** each figure is a function of the results table; the notebook saves it as `assets/exp{1,2}_<name>.png` (below) and [script 2](#2️⃣-result-figures--save_figurespy) saves its plotly version. The figures below are those of the baseline; those of C4 are in [8.3. Evaluation](#parameter_optimizationipynb--parameter-optimization) of the parameter optimization and are compared with them in [5.3 Evaluation experiments](PARAMETER_OPTIMIZATION.md#53-evaluation-experiments).
 
 **Experiment 1**
 
@@ -702,9 +704,11 @@ Artifacts are added to clean signals, where the expected result is known, and th
 
 ### [parameter_optimization.ipynb](parameter_optimization.ipynb) — Parameter optimization
 
-Optimization of the parameters of the algorithm, following [PARAMETER_OPTIMIZATION.md](PARAMETER_OPTIMIZATION.md), on mixtures like those of experiment 1. 🚧 In progress.
+Optimization of the parameters of the algorithm, following [PARAMETER_OPTIMIZATION.md](PARAMETER_OPTIMIZATION.md), on mixtures like those of experiment 1.
 
-1. **Import libraries.**
+Each figure is saved by its cell (`save_figure`, imports cell) as `results/figures/optimization/<NN>_<name>.{png,svg,html}`, numbered in the order of the notebook (list `FIGURES`), and its `.png` is copied to `assets/optimization_<NN>_<name>.png` (below). The figures with a matplotlib and a plotly version are saved once (plotly); the univariate analysis (6.2) only has a matplotlib version: its `.html` contains the `.svg`.
+
+1. **Import libraries** and saving of the figures.
 2. **Score definition:** per-artifact quality $q$, global quality $Q$, false positives $FP$ and score $S = Q - \lambda \cdot FP$, averaged first over the positions of each cell (SNR, artifact, clean signal).
 3. **Phase 0 — Preparation:**
     - **3.1. Tuning/test split** ([script 3](#3️⃣-tuningtest-split-and-folds--get_splitspy)): the four sets of `experiment_1.csv`.
@@ -714,7 +718,11 @@ Optimization of the parameters of the algorithm, following [PARAMETER_OPTIMIZATI
     - **4.1. Metrics:** candidate recall (weighted by the cost of missing an artifact, $c_s = 1 - q(s)$), load and overflow ([script 4](#4️⃣-candidates--get_candidatespy)).
     - **4.2. Baseline:** recall = 0.986, load = 7.4 candidates per control, median $w_i$ = 0.86. About half of the artifact zones already touch a candidate of the clean signal (recall ≈ 0.54 at 20 dB), hence the cost weights.
     - **4.3. Screening** ([script 5](#5️⃣-screening-of-the-candidate-generation--screen_candidatespy)): one row per parameter and one column per metric.
+
+      ![Screening](assets/optimization_01_screening.png)
     - **4.4. Search** ([script 6](#6️⃣-search-of-the-candidate-generation--search_candidatespy)): history of the searches of each run. Every run needed the safeguard.
+
+      ![Search of the candidate generation](assets/optimization_02_candidate_search_history.png)
     - **4.5. Choice:** C1 with its Pareto fronts, nested cross-validation and stability:
 
       | | `WAVELET` | `K` | `ENV_SMOOTH` | `MASK_DILATION` | `REF_INNER` | `REF_OUTER` | Recall | Load | Median $w_i$ |
@@ -723,10 +731,40 @@ Optimization of the parameters of the algorithm, following [PARAMETER_OPTIMIZATI
       | **C1** | db8 | 5.50 | 15.8 ms | 8.8 ms | 36.1 ms | 233.1 ms | 0.993 | 3.3 | 0.876 |
 
       Validation (C1 − baseline, mean ± SD over the folds): recall +0.010 ± 0.011, load −1.8 ± 2.7, median $w_i$ +0.005 ± 0.025. The C1 of the folds differ (`WAVELET` db6 or db8, `K` 4.1–6.4, `MASK_DILATION` 1.3–22 ms).
+
+      ![Choice of C1](assets/optimization_03_candidate_choice.png)
+
+      ![Nested cross-validation of C1](assets/optimization_04_candidate_cv.png)
+
+      ![Stability of C1](assets/optimization_05_candidate_c1_stability.png)
 5. **Phase 2 — Feature definition:**
     - **5.1. Metric:** standardized partial ROC-AUC (McClish) of each feature over all the candidates of the tuning mixtures ([script 7](#7️⃣-features-of-the-candidates--get_featurespy)), in the region of its use in the rules (selectors `isolation`, `z_max`: FPR ≤ 0.1; vetoes `width_med`, `width_max`: TPR ≥ 0.9). Artifacts: one per mixture with candidates in its zone (most artifact-like value, weight $c_s/N_{a,c}$); rest: the candidates out of the zone (weight $1/N_{a,c}$). Metric of a group: mean over its features.
         - Below: the figure `plot_features` (general: any configurations and features; plotly version of `plot_features_mpl`): weighted ROC curve of each configuration and cumulative distribution of each feature; and the general functions of the results of the search (`load_feature_search`, `describe_feature_search`, `plot_feature_search_history`, `plot_feature_search_values`, `plot_feature_search_cv`).
     - **5.2–5.4. Width, isolation and impulsiveness:** baseline (metric and figure with `baseline` and `C1`) and optimization ([script 8](#8️⃣-search-of-the-features--search_featurespy)): C2' of the group, nested cross-validation, history, metric vs value of each parameter and stability.
+
+      ![Width: baselines](assets/optimization_06_width_baselines.png)
+
+      ![Width: history of the search](assets/optimization_07_width_search_history.png)
+
+      ![Width: metric vs value of each parameter](assets/optimization_08_width_search_values.png)
+
+      ![Width: nested cross-validation](assets/optimization_09_width_search_cv.png)
+
+      ![Isolation: baselines](assets/optimization_10_isolation_baselines.png)
+
+      ![Isolation: history of the search](assets/optimization_11_isolation_search_history.png)
+
+      ![Isolation: metric vs value of each parameter](assets/optimization_12_isolation_search_values.png)
+
+      ![Isolation: nested cross-validation](assets/optimization_13_isolation_search_cv.png)
+
+      ![Impulsiveness: baselines](assets/optimization_14_impulsiveness_baselines.png)
+
+      ![Impulsiveness: history of the search](assets/optimization_15_impulsiveness_search_history.png)
+
+      ![Impulsiveness: metric vs value of each parameter](assets/optimization_16_impulsiveness_search_values.png)
+
+      ![Impulsiveness: nested cross-validation](assets/optimization_17_impulsiveness_search_cv.png)
     - **5.5. Choice:** C2' of each group (parameters, limit of the range, metric and validation), C2 = C1 + C2', and check with `baseline`, `C1` and `C2` (metric and new ROC curves):
 
       | Group | Parameters (default → C2') | Metric (default → C2') | Validation (C2' − default) |
@@ -736,6 +774,12 @@ Optimization of the parameters of the algorithm, following [PARAMETER_OPTIMIZATI
       | **Impulsiveness** | `Z_WIN` 100 → 108.5 ms, `AR_ORDER` 20 → 6 | 0.918 → 0.943 | +0.012 ± 0.054 |
 
       Width and isolation end at the limit of their ranges (kept). In width, the floor is the peak − 6 dB, so `BG_FACTOR` has almost no effect, and `width_max` stays at the level of chance (sAUC ≈ 0.50); `width_med` improves from 0.576 to 0.643. Check: the features of C2 (`get_features.py -c C2`, same candidates as C1) give the metric of the C2' of each group; isolation stays below that of `baseline` (0.863: the `ENV_SMOOTH` of C1).
+
+      ![C2: width](assets/optimization_18_width_c2.png)
+
+      ![C2: isolation](assets/optimization_19_isolation_c2.png)
+
+      ![C2: impulsiveness](assets/optimization_20_impulsiveness_c2.png)
     - **5.6. Full run:** candidate table (`get_features.py -c C2`) and scores of every mixture with C2 (`run_experiment.py -e 1 -c C2` → `results/experiments/C2/experiment_1.csv`), compared with the baseline:
 
       | | $S$ | $Q$ | $FP$ | SNR at 50 % detection |
@@ -746,11 +790,49 @@ Optimization of the parameters of the algorithm, following [PARAMETER_OPTIMIZATI
       The candidate table reproduces the detection and the false positives of the full run (100 % of the mixtures). With the current rules, C2 has fewer false positives (Rhonchi 0.156 → 0) and attenuates the detected artifacts better, but detects fewer at −10 and −5 dB (1905 mixtures lost vs 756 gained). The undetected artifacts keep $q = q(s)$. Last: the scores of each cell (inputs of $\hat{S}$ in phase 3).
 6. **Phase 3 — Rule selection:**
     - **6.1. Descriptive analysis:** features of the candidates of C2 in two classes: artifacts (candidates in $Z_i$, SNR < 0 dB) and rest (out of $Z_i$). Statistics per class (`describe`, CV, skewness, kurtosis), distributions (histogram + kernel density), pairwise scatter plots (seaborn `pairplot`, all the candidates) and Spearman correlation matrices (artifacts, rest, all); last cell: interactive (plotly) versions of the three figures. `z_max` and `isolation` separate best, `width_med` works as a veto, `r_med`/`r_max` do not separate by themselves, `width_max` is inverted and `misalign` depends on `bands`.
+
+      ![Distributions of the features](assets/optimization_21_feature_distributions.png)
+
+      ![Pairs of features](assets/optimization_22_feature_pairs.png)
+
+      ![Correlation between the features](assets/optimization_23_feature_correlations.png)
     - **6.2. Univariate analysis:** for each case, filter with its main condition (`bands` ≥ 6, `z_max` > 30, `isolation` ≥ 12, `misalign` ≤ 0.3), relaxed one percentile at a time until the analytic SE of the AUC is ≤ 0.03 (only the impulsive case: `z_max` ≥ 14.2), and AUC of the other 7 features with the SE of the bootstrap grouped by signal and by artifact: condition ≥ / ≤ if |AUC − 0.5| ≥ max(0.1, 3·SE).
+
+      ![Univariate analysis](assets/optimization_24_univariate_analysis.png)
     - **6.3. Provisional optimization** ([script 9](#9️⃣-search-of-the-thresholds--search_thresholdspy)): estimated score $\hat{S}$ (detections recomputed from the candidate table, quality of each cell from the full run; $\hat{S} = S$ with the rules of C2), Bayesian search of the 23 thresholds and nested cross-validation. Summary (T0 = best set of the whole tuning set, % of the candidates that meet each condition; $\hat{S}$ of C2, the start set and T0) and figures: history, $\hat{S}$ vs value of each threshold, cross-validation and stability. T0 improves $\hat{S}$ from 0.9089 to 0.9163 on the tuning set, but not on validation (best − C2: −0.006 ± 0.013): $\hat{Q}$ generalizes (+0.009), the false positives do not (+0.072); unstable thresholds.
+
+      ![History of the search of the thresholds](assets/optimization_25_threshold_search_history.png)
+
+      ![Estimated score vs value of each threshold](assets/optimization_26_threshold_search_values.png)
+
+      ![Nested cross-validation of the thresholds](assets/optimization_27_threshold_search_cv.png)
+
+      ![Stability of the thresholds](assets/optimization_28_threshold_stability.png)
     - **6.4. Importance of each condition** (on T0): ablation ($\Delta\hat{S}$ without the condition, whole tuning set and validation of the folds), unique rejections, stability of the threshold over the folds, and detections, false positives and ablation of each case. The isolated transient makes 86 % of the detections alone and all the false positives; only 4 conditions matter (vetoes of false positives: isolated transient `bands` ≥ and `misalign` ≤, impulsive `r_med` ≥, aligned `width_max` ≥).
+
+      ![Importance of each condition (T0)](assets/optimization_29_condition_importance_t0.png)
+
+      ![Importance of each case (T0)](assets/optimization_30_case_importance_t0.png)
     - **6.5. Backward pruning** ([script 10](#-backward-pruning--prune_thresholdspy)): $\hat{S}$ of each step, T\* (best step) and **T1** (paired 1-SE rule), rules of T1 and the thresholds of each fold, importance of its conditions; figures: pruning curve, structure of each step, importance of each condition and of each case of T1 (as 6.4). No structure improves C2 on validation (T\*: +0.006 ± 0.006; T1: −0.000 ± 0.008); T1 has 9 conditions, 4 of them (almost) switched off, and only the broadband and impulsive clicks detect anything alone.
+
+      ![Backward pruning: score of each step](assets/optimization_31_pruning_curve.png)
+
+      ![Backward pruning: structure of each step](assets/optimization_32_pruning_structure.png)
+
+      ![Importance of each condition (T1)](assets/optimization_33_condition_importance_t1.png)
+
+      ![Importance of each case (T1)](assets/optimization_34_case_importance_t1.png)
     - **6.6. Final thresholds** ([script 11](#1️⃣1️⃣-final-thresholds--grid_thresholdspy)): grid of the 3 thresholds of T1 reduced, best point of each run, $\hat{S}$ of C2, T1 and the best point on training and validation; figures: profiles of $\hat{S}$, landscape of $\hat{S}$ (one panel per `bands`, with the region within 1 SE) and nested cross-validation; importance of each condition and of each case of C3 (as 6.4). **C3:** `bands` ≥ 3 and `r_med` ≥ 12.8 (broadband), `z_max` ≥ 6.92 (impulsive); $\hat{S}$ = 0.9181 (T1: 0.9180), validation − C2 +0.004 ± 0.007. Its 3 conditions matter (`r_med` ≥ most: $\Delta\hat{S}$ −0.046 without it) and both cases detect on their own.
+
+      ![Profiles of the estimated score](assets/optimization_35_grid_profiles.png)
+
+      ![Landscape of the estimated score](assets/optimization_36_grid_landscape.png)
+
+      ![Nested cross-validation of the final thresholds](assets/optimization_37_grid_cv.png)
+
+      ![Importance of each condition (C3)](assets/optimization_38_condition_importance_c3.png)
+
+      ![Importance of each case (C3)](assets/optimization_39_case_importance_c3.png)
     - **6.7. Full run** (`run_experiment.py -e 1 -c C3`): scores of the baseline, C2 and C3 (as 5.6), transitions of the detection C2 → C3, check of the candidate table and $\hat{S}$ vs $S$:
 
       | | $S$ | $Q$ | $FP$ | SNR at 50 % detection |
@@ -770,6 +852,14 @@ Optimization of the parameters of the algorithm, following [PARAMETER_OPTIMIZATI
    | **C4** | 0.015 | 16.5 ms | 454 ms | 0.9259 | 0.9322 | 0.030 |
 
    `G_FAC` ≈ 0 in every fold (the detections of the clicks are removed), `GAIN_SMOOTH` 15.8–17.0 ms, `LOCAL_BG` not determined (≈ inactive with `G_FAC` ≈ 0). The gain is at −30 and −20 dB ($Q_s$ +0.048 and +0.034) and is validated (best − C3 on validation +0.0105 ± 0.0031, 5/5 folds, no optimism). Costs not seen by $S$: over-attenuation of the detected artifacts at −30 and −20 dB (local RMS error −6.8 % and −2.0 %) and slightly more damage of the false positives (NMSE −8.7 → −8.1 dB); the residue at −10 and −5 dB falls from 21.9 % and 15.6 % to ~10 %.
+
+   ![History of the search of the attenuation](assets/optimization_40_attenuation_search_history.png)
+
+   ![Score and diagnostics vs value of each parameter](assets/optimization_41_attenuation_search_values.png)
+
+   ![Quality and local RMS error per SNR (C3 vs C4)](assets/optimization_42_attenuation_snr.png)
+
+   ![Nested cross-validation of the attenuation](assets/optimization_43_attenuation_search_cv.png)
 8. **Phase 5 — Validation:**
     - **8.1. Comparison:** paired comparison of baseline, C2, C3 and C4 (P\*) on the four sets (tuning, test, new signals, new artifacts), with the full runs of experiment 1 (`run_experiment.py -e 1 -c <config>`; a missing configuration is skipped): each phase with the previous one and C4 − baseline. $\Delta S$, $\Delta Q$, $\Delta FP$ with their 95 % CI (bootstrap grouped by clean signal and by artifact), clean signals and artifacts that improve (score of each one, $S_c$ and $S_a$, whose mean is $S$) with the Wilcoxon signed-rank test and Holm adjustment; diagnostics per SNR and per label. Figures: scores of each configuration on each set, paired comparisons ($\Delta S$ with its CI, $\Delta S_c$, $\Delta S_a$), paired comparisons with their significance ($\Delta S$, $\Delta Q$, $\Delta FP$ with their CI, filled if it excludes 0; fraction of clean signals and artifacts that improve / worsen with the Holm-adjusted Wilcoxon p as stars) and detection, quality and local RMS error per SNR (tuning and test). Runs with only the imports cell.
 
@@ -779,7 +869,44 @@ Optimization of the parameters of the algorithm, following [PARAMETER_OPTIMIZATI
       | **C4 − baseline** | +0.027 [+0.008, +0.048] | +0.025 [−0.009, +0.061] | +0.021 [−0.012, +0.063] | +0.026 [+0.007, +0.047] |
 
       P\* improves the current version on every set, significantly only with the 29 tuning clean signals; the gain of the mean comes from a few signals whose false positives disappear (Wilcoxon over the signals not significant). The attenuation of phase 4 is the only robust step (CI > 0 on every set); phases 2–3 are noisy and C3 − C2 does not improve the new clean signals. Not seen by $S$: over-attenuation at −30 dB and removal of the signal in the zone of weak artifacts (5–20 dB).
+
+      ![Scores of each configuration on each set](assets/optimization_44_comparison_scores.png)
+
+      ![Paired comparisons](assets/optimization_45_comparison_deltas.png)
+
+      ![Paired comparisons with their significance](assets/optimization_46_comparison_significance.png)
+
+      ![Comparison per SNR (tuning set)](assets/optimization_47_comparison_snr_tune.png)
+
+      ![Comparison per SNR (test set)](assets/optimization_48_comparison_snr_test.png)
     - **8.2. Generalization:** optimism of each comparison on each test set ($\Delta S_{\text{tune}} - \Delta S_T$, and of $\Delta Q$ and $-\Delta FP$), with the 95 % CI of one bootstrap of all the clean signals and artifacts (each one within its part of the split: the sets share clean signals or artifacts). Table and figure (optimism with its CI). No significant optimism of $S$; the largest is that of C3 − C2 on the new clean signals (+0.005 to +0.007, through the false positives); C4 − C3 ≤ 0.002; new artifacts ≈ 0. With the 9 test clean signals the CI of C4 − baseline is about ±0.04: the generalization to new clean signals cannot be confirmed. Runs with only the imports cell.
+
+      ![Generalization](assets/optimization_49_generalization.png)
+    - **8.3. Evaluation:** experiments 1 and 2 of [evaluation_denoise.ipynb](#evaluation_denoiseipynb--evaluation-of-the-algorithm) with C4 (`run_experiment.py -e {1,2} -c C4`, `save_figures.py -c C4` → `results/figures/C4/`; the `.png` copied to `assets/C4_exp{1,2}_<name>.png`), to compare with the figures of the baseline of that section ([5.3 Evaluation experiments](PARAMETER_OPTIMIZATION.md#53-evaluation-experiments)). C4 detects the strong artifacts better and has fewer false positives, but removes the signal under the strong artifacts (mean local RMS error −33 % at −30 dB), each false positive removes more, and it is not idempotent (clicks in the second pass of 20–32 % of the mixtures; baseline 3–9 %).
+
+      **Experiment 1**
+
+      ![Detection (C4)](assets/C4_exp1_detection.png)
+
+      ![Elimination (C4)](assets/C4_exp1_elimination.png)
+
+      ![Conservation (C4)](assets/C4_exp1_conservation.png)
+
+      ![Amplitude (C4)](assets/C4_exp1_amplitude.png)
+
+      ![Factor analysis (C4)](assets/C4_exp1_factor_analysis.png)
+
+      **Experiment 2**
+
+      ![Experiment 2 vs experiment 1 (C4)](assets/C4_exp2_experiment_comparison.png)
+
+      ![Interaction between artifacts (C4)](assets/C4_exp2_interaction_artifacts.png)
+
+      ![Mixture-level performance (C4)](assets/C4_exp2_mixture_performance.png)
+
+      ![Conservation with several artifacts (C4)](assets/C4_exp2_conservation_multiple.png)
+
+      ![Idempotence (C4)](assets/C4_exp2_idempotence.png)
 
 ---
 
@@ -809,5 +936,5 @@ Figure functions of `denoise_summary_plots.ipynb`, from `remove_noise(..., retur
 - [x] Click-only transient removal (4 rules + border rule), checked by eye and by ear on real fragments.
 - [x] Summary figures (`summary_plots.py`) and example in `denoise_soundwaveletSWT.ipynb`.
 - [x] Evaluation (`evaluation_denoise.ipynb`): experiment 1 (single artifact) and experiment 2 (several artifacts + idempotence).
-- [ ] Optimization of the thresholds.
+- [x] Optimization of the thresholds.
 - [ ] Port of the current version to the dataset pipeline.

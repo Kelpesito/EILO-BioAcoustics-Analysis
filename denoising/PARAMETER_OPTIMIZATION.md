@@ -2,8 +2,6 @@
 
 This document describes the **parameter optimization plan** of the transient (click) removal filter of [🧹 Denoising](README.md). Its goal is to replace the current thresholds, **selected by eye** (see [⚙️ Parameters](README.md#️-parameters)), with a phased optimization over mixtures of clean signals and artifacts, like those of [evaluation_denoise.ipynb](README.md#evaluation_denoiseipynb--evaluation-of-the-algorithm).
 
-> 🚧 **In progress:** see [📋 Status](#-status).
-
 ---
 
 ## Table of Contents
@@ -864,7 +862,37 @@ $$
 
 #### 5.3. Evaluation experiments
 
-- Generate the figures of experiment 1 and experiment 2 (see [evaluation_denoise.ipynb](README.md#evaluation_denoiseipynb--evaluation-of-the-algorithm)).
+Experiments 1 and 2 of [evaluation_denoise.ipynb](README.md#evaluation_denoiseipynb--evaluation-of-the-algorithm) with C4 (`run_experiment.py -e {1,2} -c C4`, `save_figures.py -e {1,2} -c C4` → `results/figures/C4/`), compared with the figures of the baseline. All the clean signals and artifacts (the four sets together).
+
+**Experiment 1** (baseline → C4; detected artifacts: median):
+
+| | −30 dB | −20 dB | −10 dB | −5 dB | 0 dB | 5 dB | 10 dB | 20 dB |
+|:--|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|
+| Detection | 0.99 → 1.00 | 0.94 → 0.95 | 0.65 → 0.61 | 0.36 → 0.41 | 0.15 → 0.25 | 0.06 → 0.15 | 0.03 → 0.09 | 0.03 → 0.03 |
+| ΔSNR (dB) | 26.6 → 27.7 | 18.0 → 18.7 | 9.3 → 7.7 | 5.4 → 3.4 | 2.4 → 1.2 | −0.8 → 0.1 | −7.0 → 0.0 | −18.0 → −15.9 |
+| Max local RMS error | −2.6 → −7.5 % | −0.9 → −2.7 % | 0.0 → 6.1 % | −0.2 → 8.5 % | −3.3 → 0.0 % | −14.9 → 0.0 % | −33.2 → 0.0 % | −42.4 → −27.7 % |
+| Mean local RMS error | −2.5 → −33.4 % | −1.5 → −19.7 % | 0.8 → 11.2 % | −1.3 → 13.5 % | −5.9 → 5.9 % | −15.3 → 1.4 % | −25.8 → −1.5 % | −30.4 → −24.9 % |
+
+- **Detection:** SNR at 50 % detection −7.4 [−8.2, −6.6] → −7.2 [−8.8, −5.7] dB, but much more spread over the artifacts: the weak impulsive artifacts 5, 18 and 4 are detected up to 10 dB (SNR at 50 % detection +12, +7 and +4 dB; baseline about −2 dB), the least detectable ones at −14 dB (baseline −12 dB). `Normal` loses most at −10 dB (0.69 → 0.47).
+- **Removal:** the signal under the strong artifacts is removed too (mean local RMS error −33 % at −30 dB and −20 % at −20 dB): gaps.
+- **Detections without effect:** |ΔSNR| < 0.5 dB in 12 % of the detections at −5 dB and 24–28 % at 0–10 dB (baseline 2 % and 10–13 %), and residue at −10 and −5 dB (max local RMS error +6 % and +8 %): the attenuation only acts inside the detections of each band ([Phase 4](#4️⃣-phase-4--attenuation)).
+- **Weak artifacts:** when they are detected, they damage the signal less (median ΔSNR 0 dB at 5–10 dB; baseline −0.8 and −7.0 dB).
+- **False positives:** fewer mixtures with false positives (4356 → 1716; `Normal` 988 → 0, `Rhonchi` 1542 → 75, `Wheeze` 582 → 36, `Stridor` 1244 → 1605) and controls (5 → 2 of 38), but each one removes more: median NMSE out of the zone of the `Stridor` mixtures with false positives −19.9 → −7.7 dB.
+
+**Experiment 2:**
+
+- **Several artifacts:** as with the baseline, a neighbour lowers the detection of an artifact by ≤ 0.03 (own detection ≤ 0.06, at −10 dB). The masking is largest at gaps of 50–100 ms (baseline 25–100 ms), with the neighbour inside the new reference ring (`REF_INNER` 36 ms – `REF_OUTER` 233 ms); at 25 ms more weak artifacts are detected, merged with their neighbour (merged proportion of the triplets 0.25 → 0.34).
+- **Conservation:** median NMSE out of the zones at 20 dB −53 → −70 dB; false positives per mixture 0.06–0.10 → 0.02–0.04.
+- **Idempotence:** C4 is not idempotent. Mixtures with clicks in the second pass (*equal* condition; out of the zones in brackets):
+
+| | Control | 1 artifact | 2 artifacts | 3 artifacts |
+|:--|:--:|:--:|:--:|:--:|
+| **Baseline** | 0 % | 3.1 % (0.4 %) | 5.9 % (0.5 %) | 8.5 % (0.7 %) |
+| **C4** | 5.3 % (5.3 %) | 19.8 % (3.8 %) | 27.6 % (3.2 %) | 32.4 % (2.6 %) |
+
+- **Idempotence per SNR:** at −30 dB 45 %, 62 % and 75 % of the mixtures with 1, 2 and 3 artifacts (baseline 12 %, 21 % and 27 %), and still 4.5 % at 20 dB; the median NMSE between both passes of the triplets at −30 dB rises from −38 to −25 dB (unchanged from 0 dB on, −57 dB). The extra attenuation of the second pass is < 0.03 dB (median): it detects residues of the removal, not the artifacts.
+
+- **Not seen by $S$:** the gaps under the removed artifacts, the larger damage of each false positive and the lack of idempotence: the output of C4 has new click-like events, mostly in the zones of the removed artifacts. All three probably come from `G_FAC` ≈ 0 (Phase 4; not checked); with `G_FAC` ≥ 0.5 the best $S$ of the search was 0.9237 (C4: 0.9259). C4 is kept for now.
 
 ---
 
@@ -875,4 +903,4 @@ $$
 - [x] **Phase 2** — Feature definition
 - [x] **Phase 3** — Rule selection
 - [x] **Phase 4** — Attenuation
-- [ ] **Phase 5** — Validation
+- [x] **Phase 5** — Validation

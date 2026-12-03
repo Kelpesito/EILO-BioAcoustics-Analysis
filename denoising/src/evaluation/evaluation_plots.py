@@ -1078,11 +1078,12 @@ def plot_conservation(results_df: pd.DataFrame, width: int | None = None, dpi: f
     bars, boxes and points together); zoom in each panel.
     The positions of the axes and texts are taken from the constrained layout of matplotlib applied to the same figure
     without data (_conservation_geometry).
-    Limits: the legends are placed where loc="best" puts them with these data (A: lower left; B and D: upper right; E:
-    upper left); the plotly legend symbols are not the matplotlib ones (markers and lines at 5-35 px instead of the
-    2 em segment); the n= texts of B and D are not hidden with their boxes; the points of D (WebGL) stay over the grid;
-    the width of the caps of C is computed for the initial zoom (it does not change when zooming); the jitter of D and
-    the bootstrap CIs use a fixed seed (seaborn does not), so they can differ slightly from the matplotlib version.
+    Limits: the legends are placed where loc="best" puts them with these data (A: lower left; B: upper right; E: upper
+    left; those of C and D are above their panels); the plotly legend symbols are not the matplotlib ones (markers and
+    lines at 5-35 px instead of the 2 em segment); the n= texts of B and D are not hidden with their boxes; the points
+    of D (WebGL) stay over the grid; the width of the caps of C is computed for the initial zoom (it does not change
+    when zooming); the jitter of D and the bootstrap CIs use a fixed seed (seaborn does not), so they can differ
+    slightly from the matplotlib version.
 
     Parameters
     ----------
@@ -1170,6 +1171,15 @@ def plot_conservation(results_df: pd.DataFrame, width: int | None = None, dpi: f
                  else pd.MultiIndex.from_tuples(list(gb.groups.keys())))
         return pd.DataFrame([mean_ci(gr[col]) for _, gr in gb], index=index, columns=["mean", "lo", "hi", "n"])
 
+    def level_rows(tab, key):
+        """
+        Rows of tab whose first index level is key, without that level (tab.loc[key]); empty table if there are none
+        (a class or the control without detections out of the zone: seaborn keeps it in the legend, without points)
+        """
+        if key in tab.index.get_level_values(0):
+            return tab.loc[key]
+        return pd.DataFrame(columns=tab.columns, index=pd.Index([], dtype=float), dtype=float)
+
     def box_stats(v):
         """Statistics of a box (sns.boxplot: matplotlib boxplot_stats, whis=1.5)"""
         st = boxplot_stats(np.asarray(v, float), whis=1.5)[0]
@@ -1177,7 +1187,7 @@ def plot_conservation(results_df: pd.DataFrame, width: int | None = None, dpi: f
 
     # A: mixtures (one point per SNR) and control
     nm_t = stat_table(df_nm, ["is_control", "x"], "nmse_out_zone_db")
-    nm_mix_t, nm_ctrl_t = nm_t.loc[False], nm_t.loc[True]
+    nm_mix_t, nm_ctrl_t = (level_rows(nm_t, k) for k in (False, True))
 
     # B: boxes per n_false category and source (dodge with width=0.8 and two groups -> boxes of 0.4 at ±0.2)
     boxes_b = [dict(cat=cat, group=src, pos=i + dx, w=0.4, **box_stats(sub["nmse_out_zone_db"]))
@@ -1238,8 +1248,9 @@ def plot_conservation(results_df: pd.DataFrame, width: int | None = None, dpi: f
                xlim=x_range_c, ylim=y_range_c, xticks=xticks_c, title_pad=45, legend=label_order,
                legend_title="Signal class", legend_kw=dict(ncol=4, loc="lower center", bbox_to_anchor=(0.5, 1.0))),
         D=dict(title="NMSE out of zone vs false positives per class", xlabel="Detections out of zone",
-               ylabel="NMSE out of zone (dB)", xlim=x_range_n, ylim=y_range_d, xticks=xticks_n, legend=label_order,
-               legend_title="Signal class", legend_kw=dict(loc="upper right")),
+               ylabel="NMSE out of zone (dB)", xlim=x_range_n, ylim=y_range_d, xticks=xticks_n, title_pad=45,
+               legend=label_order, legend_title="Signal class",
+               legend_kw=dict(ncol=4, loc="lower center", bbox_to_anchor=(0.5, 1.0))),   # above: inside it hid boxes
         E=dict(title="Distribution of the distortion out of the artifact zone", xlabel="NMSE out of zone (dB)",
                ylabel="Cumulative proportion", xlim=x_range_e, ylim=y_range_e, legend=SOURCES,
                legend_kw=dict(loc="upper left")),
@@ -1432,7 +1443,8 @@ def plot_conservation(results_df: pd.DataFrame, width: int | None = None, dpi: f
 
     px_per_x = (g["C"]["x1"] - g["C"]["x0"]) / (x_range_c[1] - x_range_c[0])      # caps of 0.08 (x units)
     for lab in label_order:
-        tab = lab_t.loc[lab].reindex([c for c in cat_order if c in lab_t.loc[lab].index])
+        tab = level_rows(lab_t, lab)                                    # class without detections out of zone: empty
+        tab = tab.reindex([c for c in cat_order if c in tab.index])
         x = np.array([cat_order.index(c) for c in tab.index]) + dodge_c[lab]
         snr = [f"{c} dB" if c != "Control" else c for c in tab.index]
         fig.add_trace(go.Scatter(x=x, y=tab["mean"], mode="markers", name=lab,
