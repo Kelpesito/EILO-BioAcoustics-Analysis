@@ -4,7 +4,7 @@ screen_candidates.py
 SCREENING OF THE CANDIDATE GENERATION OF THE TRANSIENT REMOVAL FILTER (remove_noise)
 -------------------------------------------------------------------------------------
 Section 4.3 of parameter_optimization.ipynb (phase 1, screening): each parameter of the candidate generation is
-varied alone over the values of SCREENING, with the others at their default value (remove_noise.py). For each value,
+varied alone over the values of SCREENING, with the others at their default value (remove_noise_legacy.py). For each value,
 the candidates of the mixtures of experiment 1 are generated (run_candidates of get_candidates.py; not saved) and their
 metrics are computed (candidate_score of src/optimization/candidates/candidate_score.py, section 4.1).
 The parameters are module constants of remove_noise: each value is set on the module (rn.K = 4) and copied to the
@@ -20,7 +20,7 @@ Requires:
 
 Generates:
     denoising/results/optimization/candidates/screening/<PARAMETER>.csv
-        One row per value of the parameter: value, default (the value of remove_noise.py), the metrics (recall, load,
+        One row per value of the parameter: value, default (the value of remove_noise_legacy.py), the metrics (recall, load,
         w_med), the scalar diagnostics of candidate_score and the recall at each SNR (recall_<snr>). Rewritten after
         each value, so an interrupted run keeps the values already done
 
@@ -40,7 +40,7 @@ from tqdm.auto import tqdm
 
 from get_candidates import CANDIDATES_PATH, OPTIMIZATION_PATH, run_candidates
 from run_experiment import load_artifacts, load_clean_signals
-from src.algorithm import remove_noise as rn
+from src.algorithm import remove_noise_legacy as rn
 from src.evaluation.evaluation import read_results
 from src.optimization.candidates.candidate_score import candidate_score
 from src.optimization.splits import SETS, split_results
@@ -50,7 +50,7 @@ from src.optimization.splits import SETS, split_results
 SCREENING_PATH = CANDIDATES_PATH / "screening"  # denoising/results/optimization/candidates/screening
 EXPERIMENT_FILE = "baseline/experiment_1.csv"  # Mixtures of experiment 1, in denoising/results/experiments
 
-# Values of each parameter (the default value of remove_noise.py is included in each list)
+# Values of each parameter (the default value of remove_noise_legacy.py is included in each list)
 SCREENING = {
     "WAVELET": ["db1", "db2", "db4", "db6", "db8", "db10", "coif2", "coif4"],       # Orthogonal only
     "K": [1, 3, 5, 7, 9, 11, 13, 15],                                               # Detection threshold (times the reference)

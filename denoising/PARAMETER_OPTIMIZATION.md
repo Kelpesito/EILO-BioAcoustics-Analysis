@@ -699,7 +699,7 @@ $$
 
 #### 3.6. Full run
 
-Run of the filter on the tuning set with C3 ([run_experiment.py](run_experiment.py) `-e 1 -c C3`; the click rules are set by `RULES` of `remove_noise`): $S$, $Q$ and $FP$ of the baseline, C2 and C3, and check of $\hat{S}$ of C3 (0.9181) against its measured $S$.
+Run of the filter on the tuning set with C3 ([run_experiment.py](run_experiment.py) `-e 1 -c C3`; the click rules are set by `RULES` of `remove_noise_legacy`): $S$, $Q$ and $FP$ of the baseline, C2 and C3, and check of $\hat{S}$ of C3 (0.9181) against its measured $S$.
 
 | | $S$ | $Q$ | $FP$ | SNR at 50 % detection | NMSE of the controls (median) |
 |:--|:--:|:--:|:--:|:--:|:--:|
@@ -892,7 +892,7 @@ Experiments 1 and 2 of [evaluation_denoise.ipynb](README.md#evaluation_denoiseip
 
 - **Idempotence per SNR:** at −30 dB 45 %, 62 % and 75 % of the mixtures with 1, 2 and 3 artifacts (baseline 12 %, 21 % and 27 %), and still 4.5 % at 20 dB; the median NMSE between both passes of the triplets at −30 dB rises from −38 to −25 dB (unchanged from 0 dB on, −57 dB). The extra attenuation of the second pass is < 0.03 dB (median): it detects residues of the removal, not the artifacts.
 
-- **Not seen by $S$:** the gaps under the removed artifacts, the larger damage of each false positive and the lack of idempotence: the output of C4 has new click-like events, mostly in the zones of the removed artifacts. All three probably come from `G_FAC` ≈ 0 (Phase 4; not checked); with `G_FAC` ≥ 0.5 the best $S$ of the search was 0.9237 (C4: 0.9259). C4 is kept for now.
+- **Not seen by $S$:** the gaps under the removed artifacts, the larger damage of each false positive and the lack of idempotence: the output of C4 has new click-like events, mostly in the zones of the removed artifacts. All three probably come from `G_FAC` ≈ 0 (Phase 4; not checked); with `G_FAC` ≥ 0.5 the best $S$ of the search was 0.9237 (C4: 0.9259). C4 is kept for now: it is the filter [src/algorithm/remove_noise.py](src/algorithm/remove_noise.py) (its constants fixed, only the features of the rules of C3; same output as `remove_noise_legacy.py` with `-c C4`).
 
 ---
 

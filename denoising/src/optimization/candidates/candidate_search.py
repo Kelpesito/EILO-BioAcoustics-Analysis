@@ -33,7 +33,7 @@ from optuna.samplers import TPESampler
 from optuna.samplers._base import _CONSTRAINTS_KEY  # Key of the constraint values of a trial (Optuna 4.x)
 from optuna.trial import FrozenTrial, TrialState
 
-from ...algorithm import remove_noise as rn
+from ...algorithm import remove_noise_legacy as rn
 from .candidate_score import candidate_score, quality
 
 

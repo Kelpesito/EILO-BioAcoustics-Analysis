@@ -1,7 +1,9 @@
 """
-Summary plots of the noise removal (clicks, crackles) - SWT (db4): interactive (plotly) figures built from the
-intermediate results of remove_noise (details, return_details=True). Copied from denoise_summary_plots.ipynb.
-The algorithm constants that the figures need are passed in a dictionary (params, see summary_plots).
+Summary plots of the noise removal (clicks, crackles): interactive (plotly) figures built from the intermediate
+results of remove_noise (details, return_details=True) of remove_noise.py (C4) or remove_noise_legacy.py (v4).
+Copied from denoise_summary_plots.ipynb. The algorithm constants that the figures need are passed in a dictionary
+(params, see summary_plots). The figures of the isolation and the misalign only apply to remove_noise_legacy (the
+features of C4 do not include them).
 """
 
 # ====================================================================================================================
@@ -29,7 +31,7 @@ from scipy.ndimage import minimum_filter1d
 from scipy.signal import ShortTimeFFT, freqz, welch
 from scipy.signal.windows import hann
 
-from . import remove_noise as rn
+from . import remove_noise_legacy as rn
 
 
 # ====================================================================================================================
@@ -691,7 +693,7 @@ def plot_detection_map(signal: np.ndarray, fs: float, details: dict, params: dic
     )
 
     # Legend (ncol=6, loc="center", bbox_to_anchor=(0.5, 1.06)): items and their legend
-    threshold_name = f"Threshold K = {K} ({level:.0f} dB)"
+    threshold_name = f"Threshold K = {K:.3g} ({level:.0f} dB)"
     items = ["Original", "Filtered", "Clicks", "Non-Clicks", "Time-Protected", threshold_name]
     legend_of = {name: "legend" if k == 0 else f"legend{k + 1}" for k, name in enumerate(items)}
     legend_of["Threshold"] = legend_of[threshold_name]
@@ -889,9 +891,9 @@ def plot_impulsiveness(signal: np.ndarray, fs: float, details: dict, params: dic
         "sig": (["Original", "Prediction"], ["Original", "Prediction"], 1),
         "spans": (["Clicks", "Non-Clicks"], ["Clicks", "Non-Clicks"], 2),
         "err": (["Error", r"$\pm\sigma_{loc}$"], ["Error", "±<i>σ</i><sub><i>loc</i></sub>"], 1),
-        "z": (["Impulsiveness"] + [f"$Z_{{CLICK}}$ = {Z_CLICK}"]*z_line
+        "z": (["Impulsiveness"] + [f"$Z_{{CLICK}}$ = {Z_CLICK:.3g}"]*z_line
               + [r"$z_{max} \geq$ threshold", r"$z_{max} <$ threshold"],
-              ["Impulsiveness"] + [f"<i>Z</i><sub><i>CLICK</i></sub> = {Z_CLICK}"]*z_line
+              ["Impulsiveness"] + [f"<i>Z</i><sub><i>CLICK</i></sub> = {Z_CLICK:.3g}"]*z_line
               + ["<i>z</i><sub><i>max</i></sub> ≥ threshold", "<i>z</i><sub><i>max</i></sub> < threshold"], 1),
         "psd": (["Original", "Prediction", "Error"], ["Original", "Prediction", "Error"], 1),
         "bode": ([r"$|He^{j\omega}|$"], ["|<i>He</i><sup><i>jω</i></sup>|"], 1),
@@ -1298,6 +1300,7 @@ def plot_isolation(signal: np.ndarray, fs: float, details: dict, params: dict) -
       heights do not change). None -> as matplotlib
     - DPI: px per inch (matplotlib inline: 100). Every size (fonts, lines, pads) scales with it
     - params: algorithm constants (ISO_WIN, ISOLATION, ISOLATION_IMPULSIVE, ISOLATION_ALIGNED; see summary_plots)
+    - Only for the details of remove_noise_legacy (details["signal_envelope"])
     Limit: plotly draws the grid below the spans and the isolation windows
     """
     width, dpi = WIDTH, DPI
@@ -1639,8 +1642,9 @@ def plot_misalign(signal: np.ndarray, fs: float, details: dict, params: dict) ->
       heights do not change). None -> as matplotlib
     - DPI: px per inch (matplotlib inline: 100). Every size (fonts, lines, pads) scales with it
     - params: algorithm constants (MAX_MISALIGN; see summary_plots). The time resolution (FWHM) of each band is
-      computed with remove_noise.band_resolution, for the decomposition of details["bands"] (number of levels and
-      split levels) and remove_noise.ENV_SMOOTH
+      computed with remove_noise_legacy.band_resolution, for the decomposition of details["bands"] (number of
+      levels and split levels) and remove_noise_legacy.ENV_SMOOTH
+    - Only for the details of remove_noise_legacy (details["signal_envelope"] and the feature misalign)
     Limits: plotly draws the grid below the spans and the row backgrounds; the caps of the errorbar in the
     legend of D are drawn as shapes (they do not hide with the item)
     """
@@ -2072,8 +2076,9 @@ def plot_click_criteria(fs: float, details: dict) -> go.Figure:
     - Signal with the candidate spans shaded (red: click -> attenuated, blue: not a click -> kept) and
       numbered. Hovering over the number shows the conditions of each rule
     - Table with, for each span and rule, every condition (✓/✗, value and threshold). Green: rule met.
-      A span is a click if it meets some rule (broadband, impulsive, transient or aligned) and, if it touches
-      a border of the fragment, also the border condition (z_max > Z_EDGE)
+      A span is a click if it meets some rule (remove_noise: broadband or impulsive; remove_noise_legacy:
+      broadband, impulsive, transient or aligned, or those of RULES) and, if it touches a border of the fragment,
+      also the border condition (z_max > Z_EDGE). The columns are the rules of the candidates
     """
     original = details["original"]
     clean = original - details["removed_per_level"].sum(axis=0)
@@ -2081,7 +2086,7 @@ def plot_click_criteria(fs: float, details: dict) -> go.Figure:
     t = np.arange(len(original)) / fs
     rules = {"broadband": "1. Broadband click", "impulsive": "2. Impulsive click",
              "transient": "3. Isolated transient", "aligned": "4. Aligned transient", "border": "At border"}
-    if candidates:  # Only the rules of the candidates (other click rules: remove_noise.RULES)
+    if candidates:  # Only the rules of the candidates (other click rules: remove_noise_legacy.RULES)
         rules = {r: rules.get(r, r) for r in candidates[0]["conditions"]}
 
     # Text of each rule (one condition per line)
@@ -2090,9 +2095,11 @@ def plot_click_criteria(fs: float, details: dict) -> go.Figure:
             return "not at border"
         return sep.join(format_condition(*cond) for cond in c["conditions"][rule])
 
-    # Heights (px): signal + table (one row per candidate, up to 5 lines each). The table gets exactly the
-    # height it needs (otherwise plotly adds a scroll bar): fixed margins, spacing relative to the plot area
-    sig_h, row_h, head_h, gap = 330, 95, 45, 70
+    # Heights (px): signal + table (one row per candidate, one line per condition: 13 px per line + 30, 95 px with the
+    # 5 lines of the rules of v4). The table gets exactly the height it needs (otherwise plotly adds a scroll bar):
+    # fixed margins, spacing relative to the plot area
+    n_lines = max([len(conds) for c in candidates for conds in c["conditions"].values()], default=1)
+    sig_h, row_h, head_h, gap = 330, 13*n_lines + 30, 45, 70
     margin_t, margin_b = 110, 30
     table_h = head_h + row_h*max(len(candidates), 1)
     plot_h = sig_h + gap + table_h
@@ -2627,7 +2634,8 @@ def summary_plots(signal: np.ndarray, fs: float, details: dict, params: dict, sa
                   scale: float = 5):
     """
     Shows all the summary figures of the noise removal, one after the other: SWT decomposition, detection map,
-    impulsiveness, isolation, misalign, click classification, spectrograms and effect in frequency.
+    impulsiveness, isolation and misalign (only remove_noise_legacy), click classification, spectrograms and effect in
+    frequency.
 
     Parameters
     ----------
@@ -2636,14 +2644,16 @@ def summary_plots(signal: np.ndarray, fs: float, details: dict, params: dict, sa
     fs: float
         Sample frequency
     details: dict
-        Intermediate results of remove_noise (return_details=True)
+        Intermediate results of remove_noise (return_details=True) of remove_noise.py (C4) or
+        remove_noise_legacy.py. Those of remove_noise_legacy have details["signal_envelope"]: only then the figures of
+        the isolation and the misalign are shown
     params: dict
-        Algorithm constants used by the figures:
+        Algorithm constants used by the figures (those of the module that produced details):
         - G_FAC: attenuation level (decomposition_summary_plot)
         - K: detection threshold (plot_detection_map)
         - Z_CLICK, Z_TOLERANCE, AR_ORDER: impulsiveness (plot_impulsiveness)
-        - ISO_WIN, ISOLATION, ISOLATION_IMPULSIVE, ISOLATION_ALIGNED: isolation (plot_isolation)
-        - MAX_MISALIGN: misalign threshold (plot_misalign)
+        - Only remove_noise_legacy: ISO_WIN, ISOLATION, ISOLATION_IMPULSIVE, ISOLATION_ALIGNED: isolation
+          (plot_isolation); MAX_MISALIGN: misalign threshold (plot_misalign)
     save_dir: str or None
         Folder where each figure is also saved as <save_dir>/<name>.png (created if needed; names: see
         FIGURE_NAMES). None -> the figures are only shown
@@ -2652,26 +2662,32 @@ def summary_plots(signal: np.ndarray, fs: float, details: dict, params: dict, sa
 
     Examples
     --------
-    >>> params = dict(G_FAC=G_FAC, K=K, Z_CLICK=Z_CLICK, Z_TOLERANCE=Z_TOLERANCE, AR_ORDER=AR_ORDER,
-    ...               ISO_WIN=ISO_WIN, ISOLATION=ISOLATION, ISOLATION_IMPULSIVE=ISOLATION_IMPULSIVE,
-    ...               ISOLATION_ALIGNED=ISOLATION_ALIGNED, MAX_MISALIGN=MAX_MISALIGN)
+    >>> from src.algorithm import remove_noise as rn
+    >>> clean, details = rn.remove_noise(signal, fs, return_details=True)
+    >>> params = dict(G_FAC=rn.G_FAC, K=rn.K, Z_CLICK=rn.Z_CLICK, Z_TOLERANCE=rn.Z_TOLERANCE, AR_ORDER=rn.AR_ORDER)
     >>> summary_plots(signal, fs, details, params)
     >>> summary_plots(signal, fs, details, params, save_dir="assets", scale=5)  # Also saves the .png images
+    >>> # remove_noise_legacy: also the constants of the isolation and the misalign
+    >>> params |= dict(ISO_WIN=rn.ISO_WIN, ISOLATION=rn.ISOLATION, ISOLATION_IMPULSIVE=rn.ISOLATION_IMPULSIVE,
+    ...                ISOLATION_ALIGNED=rn.ISOLATION_ALIGNED, MAX_MISALIGN=rn.MAX_MISALIGN)
     """
-    figures = [
-        lambda: decomposition_summary_plot(signal, fs, details, params),
-        lambda: plot_detection_map(signal, fs, details, params),
-        lambda: plot_impulsiveness(signal, fs, details, params),
-        lambda: plot_isolation(signal, fs, details, params),
-        lambda: plot_misalign(signal, fs, details, params),
-        lambda: plot_click_criteria(fs, details),
-        lambda: plot_noise_removal(fs, details),
-        lambda: plot_frequency_response(fs, details),
-    ]
+    legacy = "signal_envelope" in details  # Only the details of remove_noise_legacy have the isolation and misalign
+    figures = {
+        "decomposition_summary": lambda: decomposition_summary_plot(signal, fs, details, params),
+        "detection_map": lambda: plot_detection_map(signal, fs, details, params),
+        "impulsiveness": lambda: plot_impulsiveness(signal, fs, details, params),
+        "isolation": lambda: plot_isolation(signal, fs, details, params),
+        "misalign": lambda: plot_misalign(signal, fs, details, params),
+        "click_criteria": lambda: plot_click_criteria(fs, details),
+        "noise_removal": lambda: plot_noise_removal(fs, details),
+        "frequency_response": lambda: plot_frequency_response(fs, details),
+    }
     if save_dir is not None:
         Path(save_dir).mkdir(parents=True, exist_ok=True)
-    for name, make_figure in zip(FIGURE_NAMES, figures):  # Each figure is built just before it is shown
-        fig = make_figure()
+    for name in FIGURE_NAMES:  # Each figure is built just before it is shown
+        if name in ("isolation", "misalign") and not legacy:
+            continue
+        fig = figures[name]()
         if save_dir is not None:
             fig.write_image(Path(save_dir) / f"{name}.png", scale=scale)
         fig.show()

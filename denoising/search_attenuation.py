@@ -67,7 +67,7 @@ from tqdm.auto import tqdm
 
 from get_features import FEATURES_PATH
 from run_experiment import load_artifacts, load_clean_signals
-from src.algorithm import remove_noise as rn
+from src.algorithm import remove_noise_legacy as rn
 from src.evaluation import evaluation as ev
 from src.optimization.attenuation import attenuation_score as asc
 from src.optimization.attenuation import attenuation_search as asearch

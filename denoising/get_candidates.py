@@ -5,7 +5,7 @@ CANDIDATES OF THE TRANSIENT REMOVAL FILTER (remove_noise)
 ---------------------------------------------------------
 Phase 1 of parameter_optimization.ipynb (candidate generation): rebuilds the mixtures of experiment 1 (and its controls),
 generates their candidates with the current parameters of remove_noise (generate_candidates of
-src/algorithm/remove_noise.py) and computes the per-mixture metrics of the candidates (section 4.1), in parallel (one
+src/algorithm/remove_noise_legacy.py) and computes the per-mixture metrics of the candidates (section 4.1), in parallel (one
 worker process per CPU core by default).
 Candidates: connected time spans of the union over the bands of the detections after the protection of the long
 events.
@@ -42,7 +42,7 @@ import scipy.ndimage as ndi
 from tqdm.auto import tqdm
 
 from run_experiment import load_artifacts, load_clean_signals
-from src.algorithm import remove_noise as rn
+from src.algorithm import remove_noise_legacy as rn
 from src.evaluation import evaluation as ev
 from src.optimization.splits import SETS, split_results
 

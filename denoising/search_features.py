@@ -64,7 +64,7 @@ from tqdm.auto import tqdm
 
 from get_features import FEATURES_PATH, configuration
 from run_experiment import load_artifacts, load_clean_signals
-from src.algorithm import remove_noise as rn
+from src.algorithm import remove_noise_legacy as rn
 from src.evaluation import evaluation as ev
 from src.optimization.candidates import candidate_search as cs
 from src.optimization.features import feature_score as fsc

@@ -44,7 +44,7 @@ from scipy.stats import gaussian_kde
 from seaborn.utils import relative_luminance
 
 from .evaluation import DEFAULT_CONFIG, FS, RESULTS_DIR, TOL, experiment_file, read_results
-from ..algorithm import remove_noise as rn
+from ..algorithm import remove_noise_legacy as rn
 from ..algorithm.summary_plots import (DASH_PATTERNS, FONT, MPL_COLORS, MPL_TICKFORMAT, mpl_colorscale, mpl_dashes, mpl_nticks,
                             mpl_range, mpl_text_size, rgba, rounded_rect)
 

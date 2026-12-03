@@ -23,7 +23,7 @@ import scipy.ndimage as ndi
 from scipy.ndimage import uniform_filter1d
 from tqdm.auto import tqdm
 
-from ..algorithm import remove_noise as rn
+from ..algorithm import remove_noise_legacy as rn
 
 
 FS = 4000                     # Sampling frequency (Hz)

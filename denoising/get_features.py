@@ -4,7 +4,7 @@ get_features.py
 FEATURES OF THE CANDIDATES OF THE TRANSIENT REMOVAL FILTER (remove_noise)
 -------------------------------------------------------------------------
 Phase 2 of parameter_optimization.ipynb (feature definition): rebuilds the mixtures of experiment 1 (and its controls),
-generates their candidates and computes the features of each one (generate_features of src/algorithm/remove_noise.py)
+generates their candidates and computes the features of each one (generate_features of src/algorithm/remove_noise_legacy.py)
 with the parameters of a configuration, in parallel (one worker process per CPU core by default). Each candidate is
 also classified with the current click rules (find_click_events).
 Configurations:
@@ -57,7 +57,7 @@ from tqdm.auto import tqdm
 
 from get_candidates import ID_COLUMNS, OPTIMIZATION_PATH
 from run_experiment import load_artifacts, load_clean_signals
-from src.algorithm import remove_noise as rn
+from src.algorithm import remove_noise_legacy as rn
 from src.evaluation import evaluation as ev
 from src.optimization.candidates.candidate_search import format_params, remove_noise_params
 from src.optimization.configs import CONFIGS, configuration
@@ -134,7 +134,7 @@ def process_mixture_features(row: dict) -> list[dict]:
             "end": b,
             "touches_zone": touches,
             **{name: cand["features"][name] for name in FEATURES},
-            **{f"rule_{rule}": cls["passed"].get(rule) for rule in RULES},  # Rules not in remove_noise.RULES: empty
+            **{f"rule_{rule}": cls["passed"].get(rule) for rule in RULES},  # Rules not in remove_noise_legacy.RULES: empty
             "is_click": cls["is_click"],
         })
 

@@ -6,7 +6,7 @@ Development of the **transient removal filter** of **EILO-BioAcoustics-Analysis*
 - **Goal:** remove those transients **without damaging** the respiratory, adventitious or heart sounds. When in doubt, the signal is kept.
 - **Origin:** a modification of `soundwaveletSWT`, an adaptive wavelet filter originally designed to attenuate heart sounds (inspired by [Zhan et al., 2010](https://doi.org/10.1016/j.jelekin.2009.07.007)). Heart sounds are **no longer a target**: they are present in every class, `Normal` included.
 
-> ⚠️ The thresholds were **selected by eye** (visual and listening inspection of real fragments); their optimization is in progress ([PARAMETER_OPTIMIZATION.md](PARAMETER_OPTIMIZATION.md)).
+> The filter ([remove_noise.py](src/algorithm/remove_noise.py)) uses the parameters chosen by the [parameter optimization](PARAMETER_OPTIMIZATION.md) (configuration **C4**). The previous version (v4: thresholds selected by eye, every feature and rule, every constant configurable) is kept as [remove_noise_legacy.py](src/algorithm/remove_noise_legacy.py): the optimization and the evaluation use it ([🗄️ Legacy version (v4)](#️-legacy-version-v4)).
 
 > ⚠️ The current version is **not yet ported to the dataset pipeline**: `dataset/src/remove_heart_sounds.py` (used by `dataset/get_rtf.py`) still implements a previous version (see [📋 Status](#-status)).
 
@@ -26,7 +26,10 @@ Development of the **transient removal filter** of **EILO-BioAcoustics-Analysis*
     - [7️⃣ Attenuation and reconstruction](#7️⃣-attenuation-and-reconstruction)
     - [⚙️ Parameters](#️-parameters)
     - [⚠️ Known limitations](#️-known-limitations)
+    - [🗄️ Legacy version (v4)](#️-legacy-version-v4)
 - [🖼️ Example](#️-example)
+    - [Current version (C4)](#current-version-c4)
+    - [Legacy version (v4)](#legacy-version-v4)
 - [▶️ Scripts](#️-scripts)
     - [1️⃣ Evaluation experiments — run_experiment.py](#1️⃣-evaluation-experiments--run_experimentpy)
     - [2️⃣ Result figures — save_figures.py](#2️⃣-result-figures--save_figurespy)
@@ -43,6 +46,7 @@ Development of the **transient removal filter** of **EILO-BioAcoustics-Analysis*
 - [📁 Final folder layout](#-final-folder-layout)
 - [📓 Notebooks](#-notebooks)
     - [denoise_soundwaveletSWT.ipynb — Transient removal filter](#denoise_soundwaveletswtipynb--transient-removal-filter)
+    - [denoise_soundwaveletSWT_C4.ipynb — Transient removal filter, current version (C4)](#denoise_soundwaveletswt_c4ipynb--transient-removal-filter-current-version-c4)
     - [denoise_summary_plots.ipynb — Development of the summary figures](#denoise_summary_plotsipynb--development-of-the-summary-figures)
     - [evaluation_denoise.ipynb — Evaluation of the algorithm](#evaluation_denoiseipynb--evaluation-of-the-algorithm)
     - [parameter_optimization.ipynb — Parameter optimization](#parameter_optimizationipynb--parameter-optimization)
@@ -55,12 +59,13 @@ Development of the **transient removal filter** of **EILO-BioAcoustics-Analysis*
 
 ```
 denoising/
-├── assets/                        ← summary figures of the example, result figures of the evaluation (baseline: exp{1,2}_<name>.png; C4: C4_exp{1,2}_<name>.png) and figures of the parameter optimization (optimization_<NN>_<name>.png; used in this file)
+├── assets/                        ← summary figures of the example (legacy; C4: example_C4/), result figures of the evaluation (baseline: exp{1,2}_<name>.png; C4: C4_exp{1,2}_<name>.png) and figures of the parameter optimization (optimization_<NN>_<name>.png; used in this file)
 ├── audio/                         ← the 70 fragments of the evaluation (38 clean signals + 32 artifact sources)
 ├── README.md                      ← this file
 ├── PARAMETER_OPTIMIZATION.md      ← plan of the parameter optimization (score + phases 0–5)
 ├── __init__.py
-├── denoise_soundwaveletSWT.ipynb  ← original filter + current version of the algorithm + example
+├── denoise_soundwaveletSWT.ipynb  ← original filter + legacy version of the algorithm (v4) + example
+├── denoise_soundwaveletSWT_C4.ipynb ← original filter + current version of the algorithm (C4) + example
 ├── denoise_summary_plots.ipynb    ← development of the interactive (plotly) summary figures
 ├── evaluation_denoise.ipynb       ← evaluation experiments of the algorithm
 ├── parameter_optimization.ipynb   ← parameter optimization of the algorithm
@@ -78,14 +83,15 @@ denoising/
 ├── search_attenuation.py          ← script 12: Bayesian search of the parameters of the attenuation → C4 (phase 4)
 ├── src/                           ← importable modules (used by the notebooks and the scripts)
 │   ├── algorithm/
-│   │   ├── remove_noise.py        ← the algorithm (same code as the Funciones cell of denoise_soundwaveletSWT.ipynb)
-│   │   └── summary_plots.py       ← summary figures of one fragment (used by denoise_soundwaveletSWT.ipynb)
+│   │   ├── remove_noise.py        ← the algorithm, optimized (constants of C4; only the features of its click rules)
+│   │   ├── remove_noise_legacy.py ← the previous version (v4; same code as the Funciones cell of denoise_soundwaveletSWT.ipynb), used by the optimization and the evaluation
+│   │   └── summary_plots.py       ← summary figures of one fragment, for both versions (used by denoise_soundwaveletSWT.ipynb)
 │   ├── evaluation/
 │   │   ├── evaluation.py          ← mixtures, metrics and parallel execution of experiments 1 and 2
 │   │   └── evaluation_plots.py    ← plotly result figures of experiments 1 and 2 (copy of the notebook; used by save_figures.py)
 │   └── optimization/
 │       ├── splits.py              ← loading of the tuning/test split and folds, split of the results into the four sets
-│       ├── configs.py             ← configurations baseline, C1, C2, C3 and C4 (constants of remove_noise; option -c of the scripts)
+│       ├── configs.py             ← configurations baseline, C1, C2, C3 and C4 (constants of remove_noise_legacy; option -c of the scripts)
 │       ├── candidates/            ← phase 1
 │       │   ├── candidate_score.py    ← metrics of the candidate generation (copy of sections 2 and 4.1 of the notebook)
 │       │   └── candidate_search.py   ← protocol of the search of phase 1: search space, constraints, (a)/(b)/b2, choice of C1, folds
@@ -103,7 +109,7 @@ denoising/
 └── results/                       ← experiments and their figures (see 📁 Final folder layout)
 ```
 
-- The notebooks import the modules as a package from `denoising/` (e.g. `from src.algorithm import remove_noise as rn`), so they must be run with `denoising/` as the working directory.
+- The notebooks import the modules as a package from `denoising/` (e.g. `from src.algorithm import remove_noise_legacy as rn`), so they must be run with `denoising/` as the working directory.
 - They read the fragments of step 4 of the [📊 Dataset pipeline](../dataset/README.md#4️⃣-extract-annotated-respiratory-fragments--get_fragmentspy) (`dataset/dataset/audio/{id}.wav`, 4 kHz), except the evaluation (`evaluation_denoise.ipynb`, but its *Example*), which reads `denoising/audio/`, so the experiments can be reproduced without regenerating the dataset.
 
 ---
@@ -126,15 +132,12 @@ stages = rn.generate_candidates(signal, fs)  # Steps 1-4: candidates (stages["ca
 stages = rn.generate_features(signal, fs)    # Steps 1-5: candidates and their features (stages["features"])
 
 # Summary figures: they need some constants of the algorithm; save_dir -> also saved as .png
-PARAMS = dict(G_FAC=rn.G_FAC, K=rn.K, Z_CLICK=rn.Z_CLICK, Z_TOLERANCE=rn.Z_TOLERANCE, AR_ORDER=rn.AR_ORDER,
-              ISO_WIN=rn.ISO_WIN, ISOLATION=rn.ISOLATION, ISOLATION_IMPULSIVE=rn.ISOLATION_IMPULSIVE,
-              ISOLATION_ALIGNED=rn.ISOLATION_ALIGNED, MAX_MISALIGN=rn.MAX_MISALIGN)
+PARAMS = dict(G_FAC=rn.G_FAC, K=rn.K, Z_CLICK=rn.Z_CLICK, Z_TOLERANCE=rn.Z_TOLERANCE, AR_ORDER=rn.AR_ORDER)
 summary_plots(signal, fs, details, PARAMS, save_dir="assets", scale=5)
 ```
 
-- The parameters ([⚙️ Parameters](#️-parameters)) are module constants: set them before calling, e.g. `rn.K = 6`.
-    - ⚠️ Except `MAX_EVENT` and `SPLIT_LEVELS`: they are the default values of the arguments `max_event` and `split_levels` of `remove_noise`, `generate_candidates` and `generate_features`, fixed when the module is imported. Pass them as arguments, e.g. `rn.remove_noise(signal, fs, max_event=0.2)`.
-- The **Funciones** cell of [denoise_soundwaveletSWT.ipynb](#denoise_soundwaveletswtipynb--transient-removal-filter) holds a copy of the same code, to read it step by step next to the original filter.
+- The parameters ([⚙️ Parameters](#️-parameters)) are module constants: set them before calling, e.g. `rn.K = 6` (all of them are read at each call).
+- The legacy version is used the same way (`from src.algorithm import remove_noise_legacy as rn`); see [🗄️ Legacy version (v4)](#️-legacy-version-v4) for its constants and the extra `PARAMS` of its summary figures.
 
 ---
 
@@ -144,29 +147,27 @@ summary_plots(signal, fs, details, PARAMS, save_dir="assets", scale=5)
 
 | Step | What it does | Output |
 |:----:|:-------------|:-------|
-| **1** | SWT (`db4`) + split of 3 levels | 10 frequency bands |
+| **1** | SWT (`db8`) + split of 3 levels | 10 frequency bands |
 | **2** | Reconstruction of each band alone (MRA) | Time-domain signal of each band |
 | **3** | Envelope vs. local reference (`K` times) | Detection mask per band |
 | **4** | Long events (> 140 ms) are kept | Mask without respiratory/adventitious sounds |
-| **5** | Union of the bands → candidate spans, 8 features each | Candidates |
-| **6** | 4 click rules + border rule | Click spans |
-| **7** | Gain < 1 inside the clicks, sum of the bands | Filtered signal |
+| **5** | Union of the bands → candidate spans, 3 features each | Candidates |
+| **6** | 2 click rules + border rule | Click spans |
+| **7** | Gain ≈ 0 inside the clicks, sum of the bands | Filtered signal |
 
 - Before step 1, only the first channel is used and its mean is removed; the signal is padded at the end (mirror) up to a multiple of 2⁸ samples, as the SWT requires, and cropped back at the end.
-- Steps 1–4 (candidate generation) are `generate_candidates` and steps 1–5 (candidates and their features) `generate_features`, which `remove_noise` calls first. They can be called alone (phases 1 and 2 of the [parameter optimization](#parameter_optimizationipynb--parameter-optimization)). Step 6 is `find_click_events` and step 7 `attenuate`.
+- Steps 1–4 (candidate generation) are `generate_candidates` and steps 1–5 (candidates and their features) `generate_features`, which `remove_noise` calls first. They can be called alone. Step 6 is `find_click_events` and step 7 `attenuate`.
+- The constants are those of **C4**, the configuration chosen by the [parameter optimization](PARAMETER_OPTIMIZATION.md) (phases 1–4: candidate generation, features, click rules and attenuation): same output as [remove_noise_legacy.py](src/algorithm/remove_noise_legacy.py) with `C4` (checked on 140 signals: identical), but only the features used by the rules of C3 are computed.
 
 ### 1️⃣ Decomposition into 10 bands
 
-1. **SWT** (`db4`) until the approximation is below ~15 Hz (`F_APPROX`): **7 detail levels** at 4 kHz, one octave each.
+1. **SWT** (`db8`) until the approximation is below ~15 Hz (`F_APPROX`): **7 detail levels** at 4 kHz, one octave each.
 2. **Band splitting:** levels 3, 4 and 5 (62–500 Hz, `SPLIT_LEVELS`) are split into 2 half-bands with one more SWT step, with the filters dilated to that level (*stationary wavelet packet*).
 3. **10 bands**, from high to low frequency. The approximation (< 15 Hz) is discarded.
 
 | Band | D1 | D2 | D3a | D3b | D4a | D4b | D5a | D5b | D6 | D7 |
 |:-----|:--:|:--:|:---:|:---:|:---:|:---:|:---:|:---:|:--:|:--:|
 | **Frequency (Hz)** | 1000–2000 | 500–1000 | 375–500 | 250–375 | 188–250 | 125–188 | 94–125 | 62–94 | 31–62 | 16–31 |
-| **FWHM (ms)** | 4.0 | 4.0 | 6.0 | 7.5 | 11.0 | 13.5 | 21.5 | 27.0 | 27.0 | 53.5 |
-
-> **FWHM:** time resolution of each band, the Full Width at Half Maximum of the envelope of its response to a unit impulse (`band_resolution`): the narrowest an event can look in that band.
 
 ### 2️⃣ Band signals (MRA)
 
@@ -178,19 +179,18 @@ Each band is reconstructed **alone**, the coefficients of the rest set to 0 (mul
 
 ### 3️⃣ Detection per band
 
-1. **Envelope:** magnitude of the analytic signal (Hilbert), smoothed with a 4 ms moving average (`ENV_SMOOTH`).
-2. **Local reference:** median of the envelope **0.1–0.4 s at each side** of every sample (`REF_INNER`, `REF_OUTER`); the central ±0.1 s are excluded so the event does not raise its own reference. Computed every 5 ms and interpolated (`REF_STEP`).
-3. **Detection:** envelope > **`K = 5` × reference** (~14 dB). The mask is widened 15 ms (`MASK_DILATION`).
+1. **Envelope:** magnitude of the analytic signal (Hilbert), smoothed with a 15.8 ms moving average (`ENV_SMOOTH`).
+2. **Local reference:** median of the envelope **36–233 ms at each side** of every sample (`REF_INNER`, `REF_OUTER`); the central ±36 ms are excluded so the event does not raise its own reference. Computed every 5 ms and interpolated (`REF_STEP`).
+3. **Detection:** envelope > **`K` = 5.50 × reference** (~15 dB). The mask is widened 8.8 ms (`MASK_DILATION`).
 
-> Very short fragments (< ~0.2 s) can have no reference at all: no detection there.
+> Very short fragments can have no reference at all: no detection there.
 
 ### 4️⃣ Long-event protection
 
 Clicks, crackles and S1/S2 are short; respiratory and adventitious sounds (wheezes, stridor, rhonchi) are long.
 
 - A detected event **longer than 140 ms** (`MAX_EVENT`) is a respiratory/adventitious sound: removed from the mask (kept in the signal).
-- Only in the **band where it is detected** (`PROTECT_LEVELS = 0`): in the low bands, the long filters merge close short impulses into one "long" event, which would otherwise protect them in every band.
-- Border protection is disabled (`EDGE = 0`): the borders are handled by the border rule of step 6.
+- Only in the **band where it is detected**: in the low bands, the long filters merge close short impulses into one "long" event, which would otherwise protect them in every band.
 
 ### 5️⃣ Candidate features
 
@@ -199,15 +199,86 @@ The time spans where **some band** still has a detection are the **candidates**.
 | Feature | Definition |
 |:--------|:-----------|
 | `bands` | Number of bands with a detection in the span |
-| `r_med` / `r_max` | Intensity (envelope / reference): median over the detected bands of the maximum in the span / maximum over all the bands |
-| `width_med` / `width_max` | **Effective width**, median / maximum over the detected bands (`effective_width`): area / height of the band envelope above a floor (the larger of 2 × the median reference, `BG_FACTOR`, and the peak − 20 dB, `WIDTH_FLOOR_DB`), scaled to the FWHM of a Gaussian, measured on the span extended 2 FWHM of the band at each side (`EXTEND`). Unlike the time above the threshold, it does not grow with the intensity; it includes the time resolution of each band |
-| `misalign` | Alignment of the band peaks: median over the detected bands of \|t_peak − t_ref\| / FWHM (t_ref: median of the peak times). A click is a singularity, aligned across scales (≈ 0); a respiratory or adventitious sound builds up and decays at different times in each band (~0.3–1) |
-| `z_max` | Maximum **impulsiveness** in the span (±10 ms, `Z_TOLERANCE`): a robust **AR(20)** model of the fragment (Huber M-estimator, IRLS; AR click detector of Godsill & Rayner) predicts each sample, and `z` = \|prediction error\| / local robust scale (0.1 s, `Z_WIN`). Respiratory, heart and tonal adventitious sounds are predictable (low `z`); the onset of a click is not |
-| `isolation` | Peak of the full-band envelope in the span / the larger of its medians in the **0.1 s before and after** (`ISO_WIN`). The onset of a wheeze or stridor only stands out over what comes before; a click or crackle stands out over **both** sides |
+| `r_med` | Intensity: median over the detected bands of the maximum of envelope / reference in the span |
+| `z_max` | Maximum **impulsiveness** in the span (±10 ms, `Z_TOLERANCE`): a robust **AR(6)** model of the fragment (Huber M-estimator, IRLS; AR click detector of Godsill & Rayner) predicts each sample, and `z` = \|prediction error\| / local robust scale (108 ms, `Z_WIN`). Respiratory, heart and tonal adventitious sounds are predictable (low `z`); the onset of a click is not |
+
+> The other features of v4 (`r_max`, widths, `misalign`, `isolation`) are not used by the rules of C3, so they are not computed ([🗄️ Legacy version (v4)](#️-legacy-version-v4)).
 
 ### 6️⃣ Click rules
 
-A candidate is a **click** (attenuated) if it meets **all the conditions of any** rule:
+A candidate is a **click** (removed) if it meets **all the conditions of any** rule (the rules of C3, [phase 3](PARAMETER_OPTIMIZATION.md#35-final-thresholds)):
+
+| Rule | Target | Conditions |
+|:-----|:-------|:-----------|
+| **1. Broadband click** | Strong in the bands where it is detected | `bands` ≥ 3 (`MIN_BANDS`) · `r_med` ≥ 12.8 (`R_MED`) |
+| **2. Impulsive click** | Not predicted by the AR model | `z_max` ≥ 6.92 (`Z_CLICK`) |
+
+- **Border rule:** a candidate closer than 10 ms to a border (`EDGE_CLICK`) is only a click if also `z_max` > 20 (`Z_EDGE`): its real duration is unknown (e.g. an adventitious sound cut by the annotation).
+- All the other candidates (heart sounds, bursts of adventitious sounds, breathing, …) are **kept**.
+
+> Crackles are removed on purpose: the target classes are the continuous adventitious sounds (in SPRSound this also removes the crackle part of `Wheeze+Crackle`, see [dataset step 6](../dataset/README.md#6️⃣-filter-fragments-by-label-and-duration--filter_datasetpy)).
+
+### 7️⃣ Attenuation and reconstruction
+
+1. **Where:** inside each click span, only the samples **detected in each band** (after the protection): a protected long event is never attenuated, not even under a click.
+2. **Reference:** the **immediate background**, median envelope in the 454 ms before and after the click (`LOCAL_BG`), if lower than the 36–233 ms reference (which can include a nearby loud sound).
+3. **Gain:** min(1, `G_FAC` · reference / envelope), with **`G_FAC` = 0.015**; 1 everywhere else. Smoothed 16.5 ms (`GAIN_SMOOTH`): an abrupt step leaves audible tics.
+4. **Reconstruction:** Σ (gain × band signal) over the 10 bands: same length as the input, without the < 15 Hz component.
+
+> `K` decides **where** to act, `G_FAC` **how much**: with `G_FAC` ≈ 0 the detections of the clicks are **removed**, not attenuated (the optimization chose it: $S$ = 0.9259 vs 0.9151 with the attenuation of v4, `G_FAC` = 1.5, [phase 4](PARAMETER_OPTIMIZATION.md#4️⃣-phase-4--attenuation)). `G_FAC` = 1 would leave the event at the background median, 1.5 approximately at the respiratory sound level.
+
+### ⚙️ Parameters
+
+Values of **C4**, chosen by the [parameter optimization](PARAMETER_OPTIMIZATION.md) (the phase of each group; the constants keep all their digits, rounded here). The constants without a phase keep the value of v4.
+
+| Group | Parameter | Value | Role |
+|:------|:----------|:------|:-----|
+| Decomposition (1) | `WAVELET` / `F_APPROX` | `db8` / 15 Hz | Wavelet and lower limit of the decomposition |
+| | `SPLIT_LEVELS` | [3, 4, 5] | Levels split into 2 half-bands |
+| Detection (1) | `K` | 5.50 | Detection threshold (times the reference) |
+| | `REF_INNER` / `REF_OUTER` | 36 / 233 ms | Reference window at each side of the sample |
+| | `REF_STEP` | 5 ms | Reference computed every 5 ms and interpolated (`None` → every sample) |
+| | `ENV_SMOOTH` / `MASK_DILATION` | 15.8 / 8.8 ms | Envelope smoothing / mask widening |
+| Protection | `MAX_EVENT` | 0.14 s | Longer events are kept, in their band |
+| Impulsiveness (2) | `AR_ORDER` / `HUBER_C` / `HUBER_ITER` | 6 / 1.345 / 10 | Robust AR model |
+| | `Z_WIN` / `Z_STEP` / `Z_TOLERANCE` | 108 / 5 / 10 ms | Local scale of the prediction error; tolerance around the span |
+| Rule 1 (3) | `MIN_BANDS` / `R_MED` | 3 / 12.8 | Broadband click |
+| Rule 2 (3) | `Z_CLICK` | 6.92 | Impulsive click |
+| Border | `EDGE_CLICK` / `Z_EDGE` | 10 ms / 20 | Border candidates also need `z_max` > `Z_EDGE` |
+| Attenuation (4) | `G_FAC` | 0.015 | Attenuation level (times the reference) |
+| | `LOCAL_BG` / `GAIN_SMOOTH` | 454 / 16.5 ms | Immediate background / gain smoothing |
+
+### ⚠️ Known limitations
+
+- A click **inside a long sound** (e.g. within a stridor) is protected by step 4.
+- **Weak** clicks (little above their band background and predictable by the AR model) are missed.
+- Transients at the **borders** are only removed if they are very impulsive (`z_max` > 20).
+- `G_FAC` ≈ 0 removes the signal under the strong artifacts too (a gap), and the output is **not idempotent**: a second pass finds clicks in 20–32 % of the mixtures of experiment 2 (v4: 3–9 %; [5.3](PARAMETER_OPTIMIZATION.md#53-evaluation-experiments)). The filter is meant to be applied once.
+- The parameters were optimized on synthetic mixtures (artifacts added to clean signals, [evaluation](#evaluation_denoiseipynb--evaluation-of-the-algorithm)).
+
+### 🗄️ Legacy version (v4)
+
+[remove_noise_legacy.py](src/algorithm/remove_noise_legacy.py) is the version before the optimization (v4, thresholds **selected by eye** on real fragments), with **every feature and rule of v4** and every constant configurable. It is the version used by the [parameter optimization](PARAMETER_OPTIMIZATION.md) and the evaluation: the configurations `baseline` (its default constants) and `C1`–`C4` of [configs.py](src/optimization/configs.py) (option `-c` of the [scripts](#️-scripts)) are sets of its constants. Same steps as above, with these differences:
+
+- **Steps 1 and 3:** `db4`; `K` = 5, reference 0.1–0.4 s, `ENV_SMOOTH` = 4 ms, `MASK_DILATION` = 15 ms.
+- **Step 4:** a long event can also protect the neighbouring bands (`PROTECT_LEVELS`, default 0), and the events at the borders can be protected (`EDGE`, default 0: disabled), with a margin (`PROTECT_MARGIN`).
+- **Step 5:** 8 features (the 3 above, with an AR(20) model and `Z_WIN` = 0.1 s, and the next ones).
+- **Step 6:** 4 click rules (or those of `RULES`).
+- **Step 7:** `G_FAC` = 1.5 (attenuation down to about the respiratory sound level), `LOCAL_BG` = 50 ms, `GAIN_SMOOTH` = 5 ms.
+- The arguments `levels` (bands to process), `max_event` and `split_levels` (default values: `MAX_EVENT` and `SPLIT_LEVELS`, ⚠️ fixed when the module is imported: change them as arguments, e.g. `rn.remove_noise(signal, fs, max_event=0.2)`).
+
+**Features of v4** (besides `bands`, `r_med` and `z_max`):
+
+| Feature | Definition |
+|:--------|:-----------|
+| `r_max` | Intensity: maximum of envelope / reference over all the bands in the span |
+| `width_med` / `width_max` | **Effective width**, median / maximum over the detected bands (`effective_width`): area / height of the band envelope above a floor (the larger of 2 × the median reference, `BG_FACTOR`, and the peak − 20 dB, `WIDTH_FLOOR_DB`), scaled to the FWHM of a Gaussian, measured on the span extended 2 FWHM of the band at each side (`EXTEND`). Unlike the time above the threshold, it does not grow with the intensity; it includes the time resolution of each band |
+| `misalign` | Alignment of the band peaks: median over the detected bands of \|t_peak − t_ref\| / FWHM (t_ref: median of the peak times). A click is a singularity, aligned across scales (≈ 0); a respiratory or adventitious sound builds up and decays at different times in each band (~0.3–1) |
+| `isolation` | Peak of the full-band envelope in the span / the larger of its medians in the **0.1 s before and after** (`ISO_WIN`). The onset of a wheeze or stridor only stands out over what comes before; a click or crackle stands out over **both** sides |
+
+> **FWHM:** time resolution of each band, the Full Width at Half Maximum of the envelope of its response to a unit impulse (`band_resolution`): the narrowest an event can look in that band. With `db4`: 4.0, 4.0, 6.0, 7.5, 11.0, 13.5, 21.5, 27.0, 27.0 and 53.5 ms (D1 to D7).
+
+**Click rules of v4** (`RULES = None`):
 
 | Rule | Target | Conditions |
 |:-----|:-------|:-----------|
@@ -216,33 +287,10 @@ A candidate is a **click** (attenuated) if it meets **all the conditions of any*
 | **3. Isolated transient** | Crackles, even in a single band | `r_max` ≥ 12 · `width_max` ≤ 35 ms · `isolation` ≥ 12 |
 | **4. Aligned transient** | Thumps, short scrapes, low-band clicks | `bands` ≥ 4 · `misalign` ≤ 0.3 · `width_med` ≤ 25 ms · `r_med` ≥ 8 · `isolation` ≥ 4 |
 
-- **Border rule:** a candidate closer than 10 ms to a border (`EDGE_CLICK`) is only a click if also `z_max` > 20 (`Z_EDGE`): its real duration is unknown (e.g. an adventitious sound cut by the annotation).
-- All the other candidates (heart sounds, bursts of adventitious sounds, breathing, …) are **kept**.
-- These are the rules of the current version (v4, `RULES = None`). `RULES` sets other rules on the same features, as a dict case → list of conditions (feature, operator, threshold); the border rule is always applied. E.g. **C3**, the rules chosen by the [parameter optimization](PARAMETER_OPTIMIZATION.md#35-final-thresholds) (configuration `C3`; on the tuning set, $S$ = 0.9151 vs 0.9089 with the current rules, not yet validated on the test set):
+- `RULES` sets other rules on the same features, as a dict case → list of conditions (feature, operator, threshold), e.g. those of C3 (rules 1 and 2 of the [click rules](#6️⃣-click-rules) above); the border rule is always applied.
+- No single feature worked alone with the thresholds of v4: after the 70–1900 Hz band-pass filter, many clear clicks have a low `z`, and bursts of wheeze, stridor and rhonchi are also broadband.
 
-  | Rule | Conditions |
-  |:-----|:-----------|
-  | **Broadband click** | `bands` ≥ 3 · `r_med` ≥ 12.8 |
-  | **Impulsive click** | `z_max` ≥ 6.92 |
-
-> No single feature works alone: after the 70–1900 Hz band-pass filter, many clear clicks have a low `z`, and bursts of wheeze, stridor and rhonchi are also broadband.
-
-> Crackles are removed on purpose: the target classes are the continuous adventitious sounds (in SPRSound this also removes the crackle part of `Wheeze+Crackle`, see [dataset step 6](../dataset/README.md#6️⃣-filter-fragments-by-label-and-duration--filter_datasetpy)).
-
-### 7️⃣ Attenuation and reconstruction
-
-1. **Where:** inside each click span, only the samples **detected in each band** (after the protection): a protected long event is never attenuated, not even under a click.
-2. **Reference:** the **immediate background**, median envelope in the 50 ms before and after the click (`LOCAL_BG`), if lower than the 0.1–0.4 s reference (which can include a nearby loud sound).
-3. **Gain:** min(1, `G_FAC` · reference / envelope), with **`G_FAC = 1.5`**; 1 everywhere else. Smoothed 5 ms (`GAIN_SMOOTH`): an abrupt step leaves audible tics.
-4. **Reconstruction:** Σ (gain × band signal) over the 10 bands: same length as the input, without the < 15 Hz component.
-
-> `K` decides **where** to act, `G_FAC` **how much**: `G_FAC = 0` leaves gaps, `1` leaves the event at the background median, `1.5` approximately at the respiratory sound level, `K` almost does not attenuate.
-
-**C4**, the attenuation chosen by the [parameter optimization](PARAMETER_OPTIMIZATION.md#4️⃣-phase-4--attenuation) (configuration `C4`: C3 + `G_FAC` = 0.015, `GAIN_SMOOTH` = 16.5 ms, `LOCAL_BG` = 454 ms; on the tuning set, $S$ = 0.9259 vs 0.9151 with C3, +0.009 to +0.011 on every set of the [validation](PARAMETER_OPTIMIZATION.md#51-comparison)), **removes** the detections of the clicks instead of attenuating them (`G_FAC` ≈ 0): the signal under the strong artifacts is removed too, and the output is not idempotent (a second pass finds clicks in 20–32 % of the mixtures of experiment 2, baseline 3–9 %; see [5.3](PARAMETER_OPTIMIZATION.md#53-evaluation-experiments)).
-
-### ⚙️ Parameters
-
-All the thresholds were **selected by eye**, pending their optimization ([PARAMETER_OPTIMIZATION.md](PARAMETER_OPTIMIZATION.md)).
+**Parameters of v4** (default values):
 
 | Group | Parameter | Value | Role |
 |:------|:----------|:------|:-----|
@@ -267,18 +315,55 @@ All the thresholds were **selected by eye**, pending their optimization ([PARAME
 | Attenuation | `G_FAC` | 1.5 | Attenuation level (times the reference) |
 | | `LOCAL_BG` / `GAIN_SMOOTH` | 50 / 5 ms | Immediate background / gain smoothing |
 
-### ⚠️ Known limitations
+Summary figures of v4: the same as those of [summary_plots.py](#-summary-figures--summary_plotspy), plus `isolation` and `misalign`, with the constants of these features in `PARAMS`:
 
-- A click **inside a long sound** (e.g. within a stridor) is protected by step 4.
-- **Weak** clicks and crackles (little above their band background, or not isolated) are missed; so are long scrapes and weak low-frequency thumps.
-- Transients at the **borders** are only removed if they are very impulsive (`z_max` > 20).
-- The rules were tuned by eye on a limited set of fragments: a missed noise is accepted as long as it does not mask the respiratory sound.
+```python
+from src.algorithm import remove_noise_legacy as rn
+
+clean, details = rn.remove_noise(signal, fs, return_details=True)
+PARAMS = dict(G_FAC=rn.G_FAC, K=rn.K, Z_CLICK=rn.Z_CLICK, Z_TOLERANCE=rn.Z_TOLERANCE, AR_ORDER=rn.AR_ORDER,
+              ISO_WIN=rn.ISO_WIN, ISOLATION=rn.ISOLATION, ISOLATION_IMPULSIVE=rn.ISOLATION_IMPULSIVE,
+              ISOLATION_ALIGNED=rn.ISOLATION_ALIGNED, MAX_MISALIGN=rn.MAX_MISALIGN)
+summary_plots(signal, fs, details, PARAMS)
+```
 
 ---
 
 ## 🖼️ Example
 
-Summary figures of the filter applied to a fragment ([denoise_soundwaveletSWT.ipynb](#denoise_soundwaveletswtipynb--transient-removal-filter)). **Red** spans: clicks (attenuated); **green**: candidates that are not clicks (kept).
+Summary figures of the filter applied to a fragment ([📈 Summary figures](#-summary-figures--summary_plotspy)): first the current version (C4, [denoise_soundwaveletSWT_C4.ipynb](#denoise_soundwaveletswt_c4ipynb--transient-removal-filter-current-version-c4)), then the legacy version (v4, [denoise_soundwaveletSWT.ipynb](#denoise_soundwaveletswtipynb--transient-removal-filter)). **Red** spans: clicks (removed or attenuated); **green**: candidates that are not clicks (kept).
+
+### Current version (C4)
+
+Fragment `9739`: 4 candidates, 2 of them clicks (one of them at the end border, with `z_max` = 123 > 20). Figures in `assets/example_C4/`.
+
+**Decomposition summary:** original signal; one row per band with the band signal (gray), filtered (green), envelope (blue), threshold `K` × reference (red), gain and removed component; filtered signal and removed component. With `G_FAC` ≈ 0 the gain drops to ~0 inside the detections of the clicks.
+
+![Decomposition summary (C4)](assets/example_C4/decomposition_summary.png)
+
+**Detection map:** original and filtered signal with the candidates; envelope / reference (dB) of each band in time, with the detections (red: removed, green: kept, orange: protected long event; dashed blue: `K`).
+
+![Detection map (C4)](assets/example_C4/detection_map.png)
+
+**Impulsiveness:** robust AR(6) model (signal vs. prediction, prediction error and local scale, Huber weights, `z` with the `z_max` of each candidate and `Z_CLICK` = 6.92); PSD of signal, prediction and error, frequency response and poles of the model.
+
+![Impulsiveness (C4)](assets/example_C4/impulsiveness.png)
+
+**Click classification:** every condition of the 2 rules and of the border rule for each candidate (✓/✗, value and threshold; green: rule met).
+
+![Click classification (C4)](assets/example_C4/click_criteria.png)
+
+**Noise removal:** original (> 15 Hz), filtered and residual, each with its spectrogram (50–1050 Hz, as the RTFs; the residual normalized to the maximum of the original).
+
+![Noise removal (C4)](assets/example_C4/noise_removal.png)
+
+**Effect in frequency:** original vs. filtered and residual, PSD of the three and attenuation (dB), and removed energy per band (% of its energy).
+
+![Effect in frequency (C4)](assets/example_C4/frequency_response.png)
+
+### Legacy version (v4)
+
+Fragment `9728`, with the default constants (`baseline`: AR(20), 4 click rules, `G_FAC` = 1.5). Figures in `assets/`; those of `isolation` and `misalign` only exist for this version.
 
 **Decomposition summary:** original signal; one row per band with the band signal (gray), filtered (green), envelope (blue), threshold `K` × reference (red), gain and removed component; filtered signal and removed component.
 
@@ -339,9 +424,9 @@ Terminal versions of the heavy parts of the notebooks (e.g. for the HPC), **in o
 
 ### 1️⃣ Evaluation experiments — [run_experiment.py](run_experiment.py)
 
-Rebuilds the mixtures of experiment 1 or 2 of [evaluation_denoise.ipynb](#evaluation_denoiseipynb--evaluation-of-the-algorithm) (`get_mixes_1`, `get_mixes_2`: identical to the notebook) and processes them with `run_experiment` ([evaluation.py](src/evaluation/evaluation.py)), with the constants of the algorithm of a configuration (`-c`, [configs.py](src/optimization/configs.py)):
+Rebuilds the mixtures of experiment 1 or 2 of [evaluation_denoise.ipynb](#evaluation_denoiseipynb--evaluation-of-the-algorithm) (`get_mixes_1`, `get_mixes_2`: identical to the notebook) and processes them with `run_experiment` ([evaluation.py](src/evaluation/evaluation.py)), with the constants of the legacy version of the algorithm ([remove_noise_legacy.py](src/algorithm/remove_noise_legacy.py)) of a configuration (`-c`, [configs.py](src/optimization/configs.py); `C4` gives the same output as [remove_noise.py](src/algorithm/remove_noise.py)):
 
-| Configuration (`-c`) | Constants of `remove_noise` |
+| Configuration (`-c`) | Constants of `remove_noise_legacy` |
 |:---------------------|:----------------------------|
 | `baseline` (default) | Default constants (the evaluation of the notebook) |
 | `C1` | + C1 (`results/optimization/candidates/search/all.json`, step 6) |
@@ -627,18 +712,27 @@ Development and documentation tools: running them does not modify the dataset pi
 
 1. **Código original:** Python version of `soundwaveletSWT.m` (heart sound attenuator), with the variable names of the MATLAB code for a line-by-line comparison.
 2. **Adaptación al proyecto:** changes with respect to the original (in Spanish).
-3. **Funciones:** the current version of the algorithm, with all the parameters as constants at the top.
-4. **Visualización + Ejemplo:** runs the filter on an example fragment and shows the 8 summary figures ([summary_plots.py](#-summary-figures--summary_plotspy)), saved as `.png` in `assets/` ([🖼️ Example](#️-example)).
+3. **Funciones:** the legacy version of the algorithm (v4, same code as [remove_noise_legacy.py](src/algorithm/remove_noise_legacy.py)), with all the parameters as constants at the top.
+4. **Visualización + Ejemplo:** runs the filter on an example fragment (`9728`) and shows the 8 summary figures ([summary_plots.py](#-summary-figures--summary_plotspy)), saved as `.png` in `assets/` ([🖼️ Example](#️-example)).
+
+### [denoise_soundwaveletSWT_C4.ipynb](denoise_soundwaveletSWT_C4.ipynb) — Transient removal filter, current version (C4)
+
+Same structure as [denoise_soundwaveletSWT.ipynb](#denoise_soundwaveletswtipynb--transient-removal-filter), in English, with the current version of the algorithm:
+
+1. **Original code:** the same cell (Python version of `soundwaveletSWT.m`).
+2. **Adaptation to the project:** changes with respect to the original, with the parameters, features and rules of C4.
+3. **Functions:** the current version of the algorithm (same code as [remove_noise.py](src/algorithm/remove_noise.py)), with all the parameters as constants at the top.
+4. **Visualization + Example:** runs the filter on an example fragment (`9739`) and shows its 6 summary figures (without `isolation` and `misalign`), saved as `.png` in `assets/example_C4/`.
 
 ### [denoise_summary_plots.ipynb](denoise_summary_plots.ipynb) — Development of the summary figures
 
-Where the current version of the algorithm and its figures were developed: the algorithm (same output as **Funciones**), the fragment, and one cell per figure (decomposition summary, detection map, impulsiveness, isolation, misalign, click classification, noise removal, effect in frequency). Most are **interactive plotly reproductions** of matplotlib figures (same layout, linked time axes, toggling legends, hover). They were then copied to [summary_plots.py](#-summary-figures--summary_plotspy).
+Where the legacy version (v4) of the algorithm and its figures were developed: the algorithm (same output as **Funciones**), the fragment, and one cell per figure (decomposition summary, detection map, impulsiveness, isolation, misalign, click classification, noise removal, effect in frequency). Most are **interactive plotly reproductions** of matplotlib figures (same layout, linked time axes, toggling legends, hover). They were then copied to [summary_plots.py](#-summary-figures--summary_plotspy).
 
 ### [evaluation_denoise.ipynb](evaluation_denoise.ipynb) — Evaluation of the algorithm
 
 Artifacts are added to clean signals, where the expected result is known, and the output of the filter is measured. ✅ Both experiments are run and their figures done.
 
-1. **Algorithm:** imported from [remove_noise.py](src/algorithm/remove_noise.py) (constants can be changed before an experiment, e.g. `rn.K = 6`).
+1. **Algorithm:** imported from [remove_noise_legacy.py](src/algorithm/remove_noise_legacy.py) (constants can be changed before an experiment, e.g. `rn.K = 6`; the figures of the notebook are those of its default constants, `baseline`).
 2. **Example:** the filter and its summary figures on one fragment.
 3. **Selection of signals:**
     - **Clean signals:** 38 fragments (10 `Normal`, 10 `Wheeze`, 10 `Rhonchi`, 8 `Stridor`), 1 per patient, without audible or visible clicks, scrapes or impacts.
@@ -912,22 +1006,24 @@ Each figure is saved by its cell (`save_figure`, imports cell) as `results/figur
 
 ## 📈 Summary figures — [summary_plots.py](src/algorithm/summary_plots.py)
 
-Figure functions of `denoise_summary_plots.ipynb`, from `remove_noise(..., return_details=True)`. `summary_plots(signal, fs, details, params, save_dir=None, scale=5)` shows them one after the other:
+Figure functions of `denoise_summary_plots.ipynb`, from `remove_noise(..., return_details=True)` of [remove_noise.py](src/algorithm/remove_noise.py) or [remove_noise_legacy.py](src/algorithm/remove_noise_legacy.py). `summary_plots(signal, fs, details, params, save_dir=None, scale=5)` shows them one after the other:
 
 | Function | File (`save_dir`) | Content |
 |:---------|:------------------|:--------|
 | `decomposition_summary_plot` | `decomposition_summary.png` | Band signals, envelopes, thresholds, masks, gains and removed component |
 | `plot_detection_map` | `detection_map.png` | Time–band map of envelope / reference with the masks |
 | `plot_impulsiveness` | `impulsiveness.png` | Robust AR model, prediction error and impulsiveness `z` |
-| `plot_isolation` | `isolation.png` | Isolation windows and `isolation` per candidate |
-| `plot_misalign` | `misalign.png` | Band peaks and `misalign` per candidate |
+| `plot_isolation` | `isolation.png` | Isolation windows and `isolation` per candidate (only legacy) |
+| `plot_misalign` | `misalign.png` | Band peaks and `misalign` per candidate (only legacy) |
 | `plot_click_criteria` | `click_criteria.png` | Conditions of each rule per candidate |
 | `plot_noise_removal` | `noise_removal.png` | Original, filtered and residual, with spectrograms |
 | `plot_frequency_response` | `frequency_response.png` | PSD, attenuation and removed energy per band |
 
-- `params`: the constants the figures need (`G_FAC`, `K`, `Z_CLICK`, `Z_TOLERANCE`, `AR_ORDER`, `ISO_WIN`, `ISOLATION`, `ISOLATION_IMPULSIVE`, `ISOLATION_ALIGNED`, `MAX_MISALIGN`).
+- `params`: the constants the figures need, those of the module that produced `details` (`G_FAC`, `K`, `Z_CLICK`, `Z_TOLERANCE`, `AR_ORDER`; legacy, also `ISO_WIN`, `ISOLATION`, `ISOLATION_IMPULSIVE`, `ISOLATION_ALIGNED`, `MAX_MISALIGN`).
+- The figures of `isolation` and `misalign` are only shown with the `details` of the legacy version (`details["signal_envelope"]`): the features of C4 do not include them.
+- The rows of the table of `plot_click_criteria` are as tall as the rule with most conditions.
 - `save_dir`: each figure is also saved as `<save_dir>/<name>.png` (plotly static export with `kaleido`, image scale `scale`).
-- The FWHM of each band (`plot_misalign`) is computed with `band_resolution`, so it follows any change of the decomposition.
+- The FWHM of each band (`plot_misalign`) is computed with `band_resolution` of the legacy version, so it follows any change of its decomposition.
 
 ---
 
@@ -937,4 +1033,5 @@ Figure functions of `denoise_summary_plots.ipynb`, from `remove_noise(..., retur
 - [x] Summary figures (`summary_plots.py`) and example in `denoise_soundwaveletSWT.ipynb`.
 - [x] Evaluation (`evaluation_denoise.ipynb`): experiment 1 (single artifact) and experiment 2 (several artifacts + idempotence).
 - [x] Optimization of the thresholds.
+- [x] Optimized version (`remove_noise.py`, C4); the previous one kept as `remove_noise_legacy.py`.
 - [ ] Port of the current version to the dataset pipeline.

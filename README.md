@@ -144,6 +144,14 @@ EILO-BioAcoustics-Analysis/
 ---
 
 ## 📝 Changelog
+- **v2.4.0**
+    - Optimized denoising algorithm:
+        - `denoising/src/algorithm/remove_noise.py` renamed to `remove_noise_legacy.py` (v4): the optimization, the evaluation, the scripts and the notebooks use it.
+        - New `denoising/src/algorithm/remove_noise.py`: the constants of C4 fixed, and only the features of its click rules.
+    - `denoising/src/algorithm/summary_plots.py`: works with both versions. The figures of the isolation and the misalign only for the legacy one; the rows of the table of the click classification fit their number of conditions.
+    - `denoising/README.md`: the algorithm described is C4; the v4 description is moved to a new section on the legacy version.
+    - New `denoising/denoise_soundwaveletSWT_C4.ipynb`: as `denoise_soundwaveletSWT.ipynb`, with the current version (C4).
+
 - **v2.3.22**
     - Phase 5 (validation) of the parameter optimization of the denoising algorithm: done.
         - Evaluation experiments: experiments 1 and 2 with C4 and comparison with the baseline.

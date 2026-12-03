@@ -45,7 +45,7 @@ def configuration(config: str) -> dict:
     Returns
     -------
     params: dict
-        Name of the constant -> value (C3 and C4: RULES, the click rules, see remove_noise.RULES)
+        Name of the constant -> value (C3 and C4: RULES, the click rules, see remove_noise_legacy.RULES)
     """
     if config not in CONFIGS:
         raise ValueError(f"Unknown configuration {config} (available: {CONFIGS})")

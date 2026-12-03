@@ -20,7 +20,7 @@ search of the thresholds, threshold_search.py). The per-artifact quality is that
 import numpy as np
 import pandas as pd
 
-from ...algorithm import remove_noise as rn
+from ...algorithm import remove_noise_legacy as rn
 from ..candidates.candidate_score import C_DB, F_DB, quality
 
 
