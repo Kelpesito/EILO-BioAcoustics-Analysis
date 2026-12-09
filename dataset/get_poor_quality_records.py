@@ -1,12 +1,12 @@
 """
 get_poor_quality_records.py
 
-DATASET PREPARATION PIPELINE (3/6)
+DATASET PREPARATION PIPELINE (3/7)
 ----------------------------------
 Separates the files which are classified as "Poor Quality" and copy them in a folder for these
 records, and copy the other files in a folder for the "Good Quality" records.
 
-Requires (2/5):
+Requires (2/7):
     dataset/full_dataset/wav/{x}.wav   -> 1/5
     dataset/full_dataset/json/{x}.json -> 1/5
     dataset/metadata.csv               -> 2/5

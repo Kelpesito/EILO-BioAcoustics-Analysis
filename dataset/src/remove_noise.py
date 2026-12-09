@@ -1,7 +1,7 @@
 """
 remove_noise.py
 
-Transient (click) removal of the respiratory sound fragments, used as the first pre-processing step of get_rtf.py.
+Transient (click) removal of the respiratory sound fragments, used as the first pre-processing step of pre_process_fragments.py.
 
 The filter is developed, evaluated and optimized in denoising/ (see denoising/README.md). This module only imports
 its optimized version, denoising/src/algorithm/remove_noise.py (configuration C4 of

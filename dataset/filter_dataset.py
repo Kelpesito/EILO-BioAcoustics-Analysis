@@ -1,7 +1,7 @@
 """
 filter_dataset.py
 
-DATASET PREPARATION PIPELINE (6/6)
+DATASET PREPARATION PIPELINE (7/7)
 ----------------------------------
 Filters the SPRSound dataset:
     - By label:
@@ -11,7 +11,7 @@ Filters the SPRSound dataset:
     - By duration: only the fragments with D_MIN <= duration <= D_MAX are kept
       (0.5 - 3.0 seconds)
 
-Requires (4/6):
+Requires (4/7):
     dataset/fragments_metadata.csv
 
 Generates:

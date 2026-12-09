@@ -1,11 +1,11 @@
 """
 get_metadata.py
 
-DATASET PREPARATION PIPELINE (2/6)
+DATASET PREPARATION PIPELINE (2/7)
 ----------------------------------
 Obtains a metadata file from the respiratory sound records.
 
-Requires (1/5):
+Requires (1/7):
     dataset/full_dataset/wav/{x}.wav
     dataset/full_dataset/json/{x}.json
 

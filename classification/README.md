@@ -143,7 +143,7 @@ Searches the hyperparameters of the baseline 2D-CNN with [Optuna](https://optuna
 | `N_TRIALS` | `5` | Number of trials of the study (`tune()` defaults to 100) |
 | `DF_CONFIG` | `id` / `label` / `fold` | Columns of `splits.csv` with the image name, the label and the fold |
 
-**Requires:** `classification/splits/splits.csv` (step 1) and `dataset/dataset/spectrogram/{id}.tiff` ([dataset step 5](../dataset/README.md)).
+**Requires:** `classification/splits/splits.csv` (step 1) and `dataset/dataset/spectrogram/{id}.tiff` ([dataset step 6](../dataset/README.md#6️⃣-compute-timefrequency-representations--get_rtfpy)).
 
 **Generates:**
 ```

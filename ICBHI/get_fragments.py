@@ -39,6 +39,8 @@ JSON_PATH = ICBHI_DATASET_PATH / "json"
 ICBHI_FRAGMENTS_PATH = ICBHI_PATH / "dataset"
 FRAGMENTS_PATH = ICBHI_FRAGMENTS_PATH / "audio"
 
+SUBTYPE = "FLOAT"  # .wav format of the fragments: 32-bit float (the default PCM_16 clips the values outside [-1, 1] and quantizes)
+
 
 def create_folder_structure() -> None:
     """
@@ -116,7 +118,7 @@ def extract_fragments() -> list[dict]:
             }
             
             # Save signal and metadata
-            sf.write(FRAGMENTS_PATH / f"{count}.wav", fragment, int(fs))
+            sf.write(FRAGMENTS_PATH / f"{count}.wav", fragment, int(fs), subtype=SUBTYPE)
             
             fragments_metadata.append(segment_metadata_i)
             

@@ -1,11 +1,11 @@
 """
 get_fragments.py
 
-DATASET PREPARATION PIPELINE (4/6)
+DATASET PREPARATION PIPELINE (4/7)
 ----------------------------------
 Extracts the respiratory fragments from each record given the time annotations 
 
-Requires (3/5):
+Requires (3/7):
     dataset/good_quality/json/{x}.json
     dataset/good_quality/wav/{x}.wav
 
@@ -41,6 +41,7 @@ FRAGMENTS_PATH = DATASET_DATASET_PATH / "audio"
 
 FS = 8000.
 FS_NEW = 4000.
+SUBTYPE = "FLOAT"  # .wav format of the fragments: 32-bit float (the default PCM_16 clips the values outside [-1, 1] and quantizes)
 
 
 def create_folder_structure() -> None:
@@ -178,7 +179,7 @@ def extract_fragments() -> list[dict]:
             }
             
             # Save signal and metadata
-            sf.write(FRAGMENTS_PATH / f"{count}.wav", fragment, int(FS_NEW))
+            sf.write(FRAGMENTS_PATH / f"{count}.wav", fragment, int(FS_NEW), subtype=SUBTYPE)
             
             fragments_metadata.append(segment_metadata_i)
             

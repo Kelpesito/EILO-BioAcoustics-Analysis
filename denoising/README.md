@@ -8,7 +8,7 @@ Development of the **transient removal filter** of **EILO-BioAcoustics-Analysis*
 
 > The filter ([remove_noise.py](src/algorithm/remove_noise.py)) uses the parameters chosen by the [parameter optimization](PARAMETER_OPTIMIZATION.md) (configuration **C4**). The previous version (v4: thresholds selected by eye, every feature and rule, every constant configurable) is kept as [remove_noise_legacy.py](src/algorithm/remove_noise_legacy.py): the optimization and the evaluation use it ([🗄️ Legacy version (v4)](#️-legacy-version-v4)).
 
-> The current version is used by the dataset pipeline: `dataset/src/remove_noise.py` (used by `dataset/get_rtf.py`) imports it (see [📋 Status](#-status)).
+> The current version is used by the dataset pipeline: `dataset/src/remove_noise.py` (used by `dataset/pre_process_fragments.py`) imports it (see [📋 Status](#-status)).
 
 ---
 
@@ -216,7 +216,7 @@ A candidate is a **click** (removed) if it meets **all the conditions of any** r
 - **Border rule:** a candidate closer than 10 ms to a border (`EDGE_CLICK`) is only a click if also `z_max` > 20 (`Z_EDGE`): its real duration is unknown (e.g. an adventitious sound cut by the annotation).
 - All the other candidates (heart sounds, bursts of adventitious sounds, breathing, …) are **kept**.
 
-> Crackles are removed on purpose: the target classes are the continuous adventitious sounds (in SPRSound this also removes the crackle part of `Wheeze+Crackle`, see [dataset step 6](../dataset/README.md#6️⃣-filter-fragments-by-label-and-duration--filter_datasetpy)).
+> Crackles are removed on purpose: the target classes are the continuous adventitious sounds (in SPRSound this also removes the crackle part of `Wheeze+Crackle`, see [dataset step 7](../dataset/README.md#7️⃣-filter-fragments-by-label-and-duration--filter_datasetpy)).
 
 ### 7️⃣ Attenuation and reconstruction
 

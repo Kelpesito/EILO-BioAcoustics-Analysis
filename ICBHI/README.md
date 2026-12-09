@@ -160,7 +160,7 @@ For every record, crops the signal at each annotated respiratory cycle's `[start
 **Generates:**
 ```
 ICBHI/dataset/
-└── audio/                  # {id}.wav
+└── audio/                  # {id}.wav (32-bit float)
 ICBHI/fragments_metadata.csv
 ```
 

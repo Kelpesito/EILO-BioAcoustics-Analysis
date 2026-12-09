@@ -121,7 +121,6 @@ EILO-BioAcoustics-Analysis/
 ├── dataset/
 │   └── README.md
 ├── denoising/
-│   ├── __init__.py
 │   └── README.md
 ├── classification/
 │   └── README.md
@@ -144,6 +143,14 @@ EILO-BioAcoustics-Analysis/
 ---
 
 ## 📝 Changelog
+- **v3.0.2**
+    - Pre-processing separated from the RTF computation: the dataset pipeline has 7 steps.
+        - New step 5 `dataset/pre_process_fragments.py`: transient removal, duration normalization and standardization of each fragment → `dataset/dataset/preprocessed/{id}.wav`.
+        - `dataset/get_rtf.py` (now step 6): only computes the RTFs, from `dataset/dataset/preprocessed/` (`PREPROCESSED_PATH`); unused imports and constants of the pre-processing removed.
+    - Cyclic padding with an equal-power crossfade between consecutive copies: plain tiling left a step (a click) at each junction.
+    - `dataset/visualization_fragment.ipynb`: imports the pipeline (`pre_process_fragments.py`, `src/calculate_rtf.py`) instead of its own copies.
+    - `.wav` files written as 32-bit float (`SUBTYPE = "FLOAT"`) in `dataset/pre_process_fragments.py`, `dataset/get_fragments.py` and `ICBHI/get_fragments.py`: the default 16-bit PCM clips the values outside [−1, 1].
+
 - **v3.0.1**
     - Deterministic file search, independent of the OS (`os.listdir` order depends on the file system): `sorted(os.listdir(...))`. Same order as before on Windows.
 
@@ -153,6 +160,8 @@ EILO-BioAcoustics-Analysis/
         - New `dataset/src/remove_noise.py`: imports `denoising/src/algorithm/remove_noise.py`.
         - `dataset/get_rtf.py`: `pre_process` uses `remove_noise`.
         - `dataset/visualization_fragment.ipynb`: imports `src.remove_noise` instead of its copy of the previous filter.
+
+---
 
 - **v2.4.0**
     - Optimized denoising algorithm:

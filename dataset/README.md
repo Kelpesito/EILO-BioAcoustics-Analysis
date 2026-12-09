@@ -2,7 +2,7 @@
 
 This folder contains the **data preparation pipeline** for the **EILO-BioAcoustics-Analysis** project. It transforms the raw [SPRSound](https://github.com/SJTU-YONGFU-RESEARCH-GRP/SPRSound) dataset of pediatric respiratory sound recordings into clean, fragment-level audio and time–frequency representations ready for modeling.
 
-The pipeline is implemented as **6 ordered, independent scripts** that build on each other's outputs.
+The pipeline is implemented as **7 ordered, independent scripts** that build on each other's outputs.
 
 ---
 
@@ -15,10 +15,10 @@ The pipeline is implemented as **6 ordered, independent scripts** that build on 
     - [2️⃣ Build the metadata table — get_metadata.py](#2️⃣-build-the-metadata-table--get_metadatapy)
     - [3️⃣ Split records by quality — get_poor_quality_records.py](#3️⃣-split-records-by-quality--get_poor_quality_recordspy)
     - [4️⃣ Extract annotated respiratory fragments — get_fragments.py](#4️⃣-extract-annotated-respiratory-fragments--get_fragmentspy)
-    - [5️⃣ Compute time–frequency representations — get_rtf.py]()
-        - [Fragment pre-processing (pre_process)](#fragment-pre-processing-pre_process)
+    - [5️⃣ Pre-process the fragments — pre_process_fragments.py](#5️⃣-pre-process-the-fragments--pre_process_fragmentspy)
+    - [6️⃣ Compute time–frequency representations — get_rtf.py](#6️⃣-compute-timefrequency-representations--get_rtfpy)
         - [⚙️ RTF configurarion](#rtf-configurarion-see-calculate_rtf)
-    - [6️⃣ Filter fragments by label and duration — filter_dataset.py](#6️⃣-filter-fragments-by-label-and-duration--filter_datasetpy)
+    - [7️⃣ Filter fragments by label and duration — filter_dataset.py](#7️⃣-filter-fragments-by-label-and-duration--filter_datasetpy)
 - [📁 Final folder layout](#-final-folder-layout)
 - [📓 Notebooks](#-notebooks)
     - [▶️ How to run](#-how-to-run)
@@ -43,11 +43,12 @@ dataset/
 ├── get_metadata.py              ← step 2
 ├── get_poor_quality_records.py  ← step 3
 ├── get_fragments.py             ← step 4
-├── get_rtf.py                   ← step 5
-├── filter_dataset.py            ← step 6
+├── pre_process_fragments.py     ← step 5
+├── get_rtf.py                   ← step 6
+├── filter_dataset.py            ← step 7
 ├── src/
 │   ├── calculate_rtf.py         ← RTF functions used by get_rtf.py
-│   └── remove_noise.py          ← transient removal used by get_rtf.py (imports denoising/, see step 5)
+│   └── remove_noise.py          ← transient removal used by pre_process_fragments.py (imports denoising/, see step 5)
 ├── EDA.ipynb                    ← exploratory analysis of fragments_metadata.csv
 ├── EDA_filtered.ipynb           ← exploratory analysis of fragments_metadata_filtered.csv
 ├── visualization_signal.ipynb   ← raw record + preprocessing visualization
@@ -66,11 +67,12 @@ From the project root:
 # 0. Clone SPRSound (one-time)
 git clone https://github.com/SJTU-YONGFU-RESEARCH-GRP/SPRSound.git
 
-# 1–6. Run the pipeline in order
+# 1–7. Run the pipeline in order
 python dataset/get_sprsound_dataset.py
 python dataset/get_metadata.py
 python dataset/get_poor_quality_records.py
 python dataset/get_fragments.py
+python dataset/pre_process_fragments.py
 python dataset/get_rtf.py -t STFT
 python dataset/filter_dataset.py
 ```
@@ -83,16 +85,17 @@ The resulting `dataset/dataset/spectrogram/*.tiff` files together with `dataset/
 
 | Step | Script | Input | Output |
 |:----:|:-------|:------|:-------|
-| **1/6** | `get_sprsound_dataset.py` | `../SPRSound/` (cloned repo) | `full_dataset/wav/`, `full_dataset/json/` |
-| **2/6** | `get_metadata.py` | `full_dataset/wav/`, `full_dataset/json/` | `metadata.csv` |
-| **3/6** | `get_poor_quality_records.py` | `full_dataset/`, `metadata.csv` | `good_quality/`, `poor_quality/` |
-| **4/6** | `get_fragments.py` | `good_quality/` | `dataset/audio/`, `fragments_metadata.csv` |
-| **5/6** | `get_rtf.py` | `dataset/audio/`, `fragments_metadata.csv` | `dataset/{stft,scalogram,wsst}/*.tiff` |
-| **6/6** | `filter_dataset.py` | `fragments_metadata.csv` | `fragments_metadata_filtered.csv` |
+| **1/7** | `get_sprsound_dataset.py` | `../SPRSound/` (cloned repo) | `full_dataset/wav/`, `full_dataset/json/` |
+| **2/7** | `get_metadata.py` | `full_dataset/wav/`, `full_dataset/json/` | `metadata.csv` |
+| **3/7** | `get_poor_quality_records.py` | `full_dataset/`, `metadata.csv` | `good_quality/`, `poor_quality/` |
+| **4/7** | `get_fragments.py` | `good_quality/` | `dataset/audio/`, `fragments_metadata.csv` |
+| **5/7** | `pre_process_fragments.py` | `dataset/audio/` | `dataset/preprocessed/` |
+| **6/7** | `get_rtf.py` | `dataset/preprocessed/` | `dataset/{spectrogram,scalogram,wsst}/*.tiff` |
+| **7/7** | `filter_dataset.py` | `fragments_metadata.csv` | `fragments_metadata_filtered.csv` |
 
-Each step depends on the outputs of the previous ones, so they must be run in order. Step 6 is a fork rather than a continuation: it does not feed step 5, it filters the same `fragments_metadata.csv` that step 4 produces, in parallel to it.
+Each step depends on the outputs of the previous ones, so they must be run in order. Step 7 is a fork rather than a continuation: it does not feed steps 5 and 6, it filters the same `fragments_metadata.csv` that step 4 produces, in parallel to them.
 
-> Because step 6 only depends on step 4's output (`fragments_metadata.csv`), it can be run right after step 4 — before step 5 — if you only need the filtered fragment list and not the spectrograms yet, or if you want the RTF of the filtered dataset, directly.
+> Because step 7 only depends on step 4's output (`fragments_metadata.csv`), it can be run right after step 4 — before steps 5 and 6 — if you only need the filtered fragment list and not the spectrograms yet, or if you want the RTF of the filtered dataset, directly.
 
 ---
 
@@ -179,7 +182,7 @@ For every `good_quality` record, this script:
    - 8th-order Butterworth **bandpass filter** at **70–1900 Hz**
    - **Resamples** from 8 kHz to 4 kHz
 3. Crops the signal at each event's `[start, end]` timestamp.
-4. Renames each fragment to a sequential id (`1.wav`, `2.wav`, …).
+4. Renames each fragment to a sequential id (`1.wav`, `2.wav`, …), saved as 32-bit float `.wav` (`SUBTYPE`: the default 16-bit PCM clips the values outside [−1, 1] and quantizes).
 5. Builds a `fragments_metadata.csv` with per-fragment labels and patient info.
 
 **Per-fragment fields:**
@@ -200,7 +203,7 @@ For every `good_quality` record, this script:
 **Generates:**
 ```
 dataset/dataset/
-├── audio/                       # {id}.wav  (resampled, filtered fragments)
+├── audio/                       # {id}.wav  (resampled, filtered fragments, 32-bit float)
 └── fragments_metadata.csv
 ```
 
@@ -211,11 +214,9 @@ python dataset/get_fragments.py
 
 ---
 
-### 5️⃣ Compute time–frequency representations — [get_rtf.py](get_rtf.py)
+### 5️⃣ Pre-process the fragments — [pre_process_fragments.py](pre_process_fragments.py)
 
-For each fragment `.wav`, this step first **pre-processes** the signal (transient removal and normalization to a fixed 2-second duration), then computes a **time–frequency representation (RTFs)** and stores each as a 224×224 `.tiff` image suitable for CNN-based models. Each RTF is written to its own subfolder so they can be used independently for ablations or multi-view training.
-
-#### Fragment pre-processing (`pre_process`)
+Each fragment `.wav` is **pre-processed** (`pre_process`: transient removal, normalization to a fixed 2-second duration and standardization) and saved as 32-bit float `.wav` (`SUBTYPE`: after the z-score many samples are outside [−1, 1], clipped by the default 16-bit PCM) in `dataset/preprocessed/`, ready for the RTFs of step 6. Kept apart from step 6 so the (costly) pre-processing is done once for every RTF.
 
 **1. Transient removal** (see the [🧹 Denoising README](../denoising/README.md)): some fragments contain **clicks, crackles and other short broadband transients** loud enough to mask the respiratory sound, or to fake one. This step attenuates them **without damaging the respiratory, adventitious or heart sounds**. In short:
 
@@ -227,15 +228,35 @@ For each fragment `.wav`, this step first **pre-processes** the signal (transien
 
 The full description of the algorithm (features, rules, parameters and limitations) and example figures are in the [🧹 Denoising README](../denoising/README.md#-algorithm-overview).
 
-> The filter is developed, evaluated and optimized in [`denoising/`](../denoising/): [src/remove_noise.py](src/remove_noise.py) only imports its optimized version ([denoising/src/algorithm/remove_noise.py](../denoising/src/algorithm/remove_noise.py), configuration C4), so `get_rtf.py` and `visualization_fragment.ipynb` always use the evaluated code. The parameters are constants of that module (`rn.K`, ...).
+> The filter is developed, evaluated and optimized in [`denoising/`](../denoising/): [src/remove_noise.py](src/remove_noise.py) only imports its optimized version ([denoising/src/algorithm/remove_noise.py](../denoising/src/algorithm/remove_noise.py), configuration C4), so `pre_process_fragments.py` and `visualization_fragment.ipynb` always use the evaluated code. The parameters are constants of that module (`rn.K`, ...).
 
 **2. Duration normalization:** fragment durations vary (see [EDA results](#-results)), but RTFs need a fixed-length input, so every fragment is brought to a fixed **2-second** window (`SEGMENT_DURATION`) before the RTF is computed:
 
-- **Duration < 2 s → cyclic padding:** the signal is tiled end-to-end enough times to exceed 2 s, then a random 2-second window is cropped from the tiled signal (wrapping around cyclically). This avoids the discontinuities of zero-padding and avoids always exposing the same phase of the fragment to the model. The random window is seeded per fragment (`SEED + fragment id`), so the output is reproducible regardless of the processing order.
+- **Duration < 2 s → cyclic padding with crossfade:** the signal is repeated enough times to exceed 2 s, then a random 2-second window, starting within the first copy, is cropped. Consecutive copies overlap by 10 ms (`FADE_DURATION`, at most 1/4 of the fragment) with an **equal-power crossfade** (`sin`/`cos` windows, $w_{in}^2 + w_{out}^2 = 1$): plain tiling leaves a step at each junction (the end and the start of the fragment are unrelated), a broadband click in the RTF; a linear crossfade would leave a −3 dB dip, as the end and the start of the fragment are uncorrelated. This avoids the discontinuities of zero-padding and of plain tiling, keeps the direction of time (unlike a mirrored padding) and avoids always exposing the same phase of the fragment to the model. The random window is seeded per fragment (`SEED + fragment id`), so the output is reproducible regardless of the processing order.
 - **Duration ≥ 2 s → most-energetic window:** the signal is passed through an energy filter (`signal²` convolved with a 2-second moving-sum kernel) and the 2-second window with the highest cumulative energy is selected, on the assumption that this window best captures the annotated event rather than surrounding silence/background.
-- **Normalization:** in both cases, the resulting 2-second segment is z-score normalized (subtract mean, divide by standard deviation) before being handed to `calculate_rtf`.
+- **Normalization:** in both cases, the resulting 2-second segment is z-score normalized (subtract mean, divide by standard deviation) before being saved.
 
 > In the filtered dataset (0.5–3 s, see [EDA_filtered results](#-results-1)) the median fragment lasts 1.68 s, so with a 2-second window 68.2% of the fragments are cyclically padded (`Normal` 67.4%, `Wheeze` 78.8%, `Rhonchi` 59.1%, `Stridor` 62.5%) and the rest are cropped to their most energetic 2 seconds.
+
+**Run:**
+```bash
+python dataset/pre_process_fragments.py
+```
+
+**Generates:**
+```
+dataset/dataset/
+└── preprocessed/       # pre-processed fragments (2 s, z-score, 32-bit float)
+    └── {id}.wav
+```
+
+> Fragments are processed in parallel with `multiprocessing` (one worker process per CPU core); each one is seeded by its id, so the output does not depend on the processing order.
+
+---
+
+### 6️⃣ Compute time–frequency representations — [get_rtf.py](get_rtf.py)
+
+For each pre-processed fragment (step 5), this step computes a **time–frequency representation (RTF)** and stores it as a 224×224 `.tiff` image suitable for CNN-based models. Each RTF is written to its own subfolder so they can be used independently for ablations or multi-view training.
 
 **Available RTFs:**
 
@@ -289,7 +310,7 @@ dataset/dataset/
 
 ---
 
-### 6️⃣ Filter fragments by label and duration — [filter_dataset.py](filter_dataset.py)
+### 7️⃣ Filter fragments by label and duration — [filter_dataset.py](filter_dataset.py)
 
 Reads `fragments_metadata.csv` and writes a filtered copy, applying two filters in order:
 
@@ -301,7 +322,7 @@ Reads `fragments_metadata.csv` and writes a filtered copy, applying two filters 
 
 **2. Duration filter** — only the fragments with `D_MIN <= duration <= D_MAX` (inclusive) are kept, with `D_MIN = 0.5 s` and `D_MAX = 3.0 s` (`duration_mask`; a threshold set to `None` is not applied).
 
-> Only depends on step 4, so it can be run right after `get_fragments.py` — before `get_rtf.py` (step 5) — if you don't need the spectrograms yet.
+> Only depends on step 4, so it can be run right after `get_fragments.py` — before `pre_process_fragments.py` and `get_rtf.py` (steps 5 and 6) — if you don't need the spectrograms yet.
 
 Crackles are filtered out because they are **not relevant to this project**: EILO (Exercise-Induced Laryngeal Obstruction) is an upper-airway, inspiratory condition that presents acoustically as wheeze/stridor, not as the fine/coarse crackles typically associated with lower-airway pathology (e.g. fluid or fibrosis in the alveoli). Crackles are also **uncommon in the patient population this project will study**, so keeping them in the training data would bias models toward a class they are unlikely to encounter in practice.
 
@@ -341,14 +362,15 @@ dataset/
 ├── poor_quality/          ← step 3
 │   ├── wav/                       
 │   └── json/                        
-├── dataset/               ← steps 4 & 5
+├── dataset/               ← steps 4, 5 & 6
 │   ├── audio/             # filtered, resampled fragments
+│   ├── preprocessed/      # pre-processed fragments (transient removal, 2 s, z-score)
 │   ├── spectrogram/       # 224×224 STFT .tiff images
 │   ├── scalogram/         # 224×224 CWT .tiff images (planned)
 │   └── wsst/              # 224×224 WSST .tiff images (planned)
 ├── metadata.csv                    ← step 2
 ├── fragments_metadata.csv          ← step 4
-└── fragments_metadata_filtered.csv ← step 6
+└── fragments_metadata_filtered.csv ← step 7
 ```
 
 ---
@@ -367,7 +389,7 @@ Visualizes one full record end-to-end: loads a `.wav` and its companion `.json` 
 
 ### [visualization_fragment.ipynb](visualization_fragment.ipynb) — Single fragment + STFT
 
-Visualizes a single fragment from `dataset/audio/` through the whole `pre_process` of step 5: plots the raw waveform, the [transient removal](#fragment-pre-processing-pre_process) (still the previous version of the filter; original vs. filtered signal, removed component and the band-by-band SWT decomposition with envelopes, thresholds and gains), the duration normalization (cyclic padding or most-energetic window) and standardization, and finally the STFT spectrogram that the pipeline writes to `spectrogram/<id>.tiff`, both as an interactive heatmap and as the final 224×224 preview.
+Visualizes a single fragment from `dataset/audio/` through the whole `pre_process` of step 5: plots the raw waveform, the [transient removal](#5️⃣-pre-process-the-fragments--pre_process_fragmentspy) (original vs. filtered signal, removed component and the band-by-band SWT decomposition with envelopes, thresholds and gains), the duration normalization (cyclic padding with its crossfades and a zoom on a junction: the two copies, their crossfade and the step that plain tiling would leave; or most-energetic window) and standardization, and finally the STFT spectrogram that the pipeline writes to `spectrogram/<id>.tiff`, both as an interactive heatmap and as the final 224×224 preview. It imports the code of the pipeline (`pre_process_fragments.py`, `src/remove_noise.py` and `src/calculate_rtf.py`) instead of copying it, and checks that its pre-processed signal is identical to the output of `pre_process`.
 
 ### [EDA.ipynb](EDA.ipynb) — Exploratory Data Analysis
 

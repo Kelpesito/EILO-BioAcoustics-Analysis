@@ -1,7 +1,7 @@
 """
 get_sprsound_dataset.py
 
-DATASET PREPARATION PIPELINE (1/6)
+DATASET PREPARATION PIPELINE (1/7)
 ----------------------------------
 Extracts the records from the SPRSound folder repository.
 
