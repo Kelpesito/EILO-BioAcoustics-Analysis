@@ -160,7 +160,7 @@ def get_RTFs(rtf_type: str, path: Path) -> None:
     path: Path
         The folder path for the RTF images
     """
-    files = os.listdir(FRAGMENTS_PATH)
+    files = sorted(os.listdir(FRAGMENTS_PATH))
     worker = partial(process_file, rtf_type=rtf_type, path=path)
 
     with Pool() as pool:  # As many workers as CPU cores

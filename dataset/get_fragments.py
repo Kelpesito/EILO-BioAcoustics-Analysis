@@ -130,7 +130,7 @@ def extract_fragments() -> list[dict]:
     fragments_metadata = []
     count = 1
     patients = {}
-    for file in tqdm(os.listdir(GOOD_QUALITY_JSON_PATH), desc="Extracting fragments"):
+    for file in tqdm(sorted(os.listdir(GOOD_QUALITY_JSON_PATH)), desc="Extracting fragments"):
         filename = Path(file).stem
         metadata_file = get_metadata_from_file(GOOD_QUALITY_JSON_PATH / file)
         

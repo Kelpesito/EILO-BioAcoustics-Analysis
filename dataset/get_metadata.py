@@ -104,7 +104,7 @@ def get_metadata() -> None:
     Iterates over the records folder to generate the metadata file for each record.
     """
     metadata_list = []
-    for file in tqdm(os.listdir(JSON_PATH), desc="Processing metadata"):
+    for file in tqdm(sorted(os.listdir(JSON_PATH)), desc="Processing metadata"):
         metadata = get_metadata_from_file(JSON_PATH / file)
         metadata_list.append(metadata)
         

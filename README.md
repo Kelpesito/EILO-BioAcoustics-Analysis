@@ -144,6 +144,9 @@ EILO-BioAcoustics-Analysis/
 ---
 
 ## 📝 Changelog
+- **v3.0.1**
+    - Deterministic file search, independent of the OS (`os.listdir` order depends on the file system): `sorted(os.listdir(...))`. Same order as before on Windows.
+
 - **v3.0.0**
     - Optimized denoising algorithm (C4) ported to the dataset pipeline:
         - Removed `dataset/src/remove_heart_sounds.py` (previous version of the filter).
