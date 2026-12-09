@@ -47,7 +47,7 @@ dataset/
 ├── filter_dataset.py            ← step 6
 ├── src/
 │   ├── calculate_rtf.py         ← RTF functions used by get_rtf.py
-│   └── remove_heart_sounds.py   ← transient removal used by get_rtf.py (previous version, see step 5)
+│   └── remove_noise.py          ← transient removal used by get_rtf.py (imports denoising/, see step 5)
 ├── EDA.ipynb                    ← exploratory analysis of fragments_metadata.csv
 ├── EDA_filtered.ipynb           ← exploratory analysis of fragments_metadata_filtered.csv
 ├── visualization_signal.ipynb   ← raw record + preprocessing visualization
@@ -219,15 +219,15 @@ For each fragment `.wav`, this step first **pre-processes** the signal (transien
 
 **1. Transient removal** (see the [🧹 Denoising README](../denoising/README.md)): some fragments contain **clicks, crackles and other short broadband transients** loud enough to mask the respiratory sound, or to fake one. This step attenuates them **without damaging the respiratory, adventitious or heart sounds**. In short:
 
-1. The signal is split into **10 frequency bands** (SWT `db4`), each reconstructed as a time-domain signal.
+1. The signal is split into **10 frequency bands** (SWT `db8`), each reconstructed as a time-domain signal.
 2. In each band, the events that stand out over a local reference are **detected**.
 3. **Long events** (> 140 ms) are kept: they are respiratory or adventitious sounds.
-4. Each remaining candidate is **classified** with 4 click rules (broadband, impulsive, isolated transient and aligned transient) and a border rule.
-5. Only the **clicks** are attenuated, down to the level of the background around them. The < 15 Hz component is removed.
+4. Each remaining candidate is **classified** with 2 click rules (broadband and impulsive) and a border rule.
+5. Only the **clicks** are removed (brought down to ~1.5 % of the background around them). The < 15 Hz component is removed.
 
 The full description of the algorithm (features, rules, parameters and limitations) and example figures are in the [🧹 Denoising README](../denoising/README.md#-algorithm-overview).
 
-> ⚠️ The current version of the filter is developed in [`denoising/`](../denoising/) and is **not yet ported to the pipeline**: `src/remove_heart_sounds.py` (used by `get_rtf.py`) and `visualization_fragment.ipynb` still implement the previous version.
+> The filter is developed, evaluated and optimized in [`denoising/`](../denoising/): [src/remove_noise.py](src/remove_noise.py) only imports its optimized version ([denoising/src/algorithm/remove_noise.py](../denoising/src/algorithm/remove_noise.py), configuration C4), so `get_rtf.py` and `visualization_fragment.ipynb` always use the evaluated code. The parameters are constants of that module (`rn.K`, ...).
 
 **2. Duration normalization:** fragment durations vary (see [EDA results](#-results)), but RTFs need a fixed-length input, so every fragment is brought to a fixed **2-second** window (`SEGMENT_DURATION`) before the RTF is computed:
 

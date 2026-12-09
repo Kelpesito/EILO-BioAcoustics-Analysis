@@ -4,7 +4,7 @@ get_rtf.py
 DATASET PREPARATION PIPELINE (5/6)
 ----------------------------------
 Generates a folder with the desired Time-Frequency Representation (RTF) of each fragment.
-Heart sounds (S1/S2) are first attenuated (see src/remove_heart_sounds.py).
+Clicks and other short broadband transients are first removed (see src/remove_noise.py).
 If duration < 2 seconds (SEGMENT_DURATION):
     - Cyclic padding: Add the same signal n times until duration > 2 seconds
     - Select randomly a 2-second segment
@@ -39,7 +39,7 @@ import soundfile as sf
 import tifffile
 
 from src.calculate_rtf import calculate_rtf
-from src.remove_heart_sounds import remove_heart_sounds
+from src.remove_noise import remove_noise
 
 
 SEGMENT_DURATION = 2.0  # seconds
@@ -81,8 +81,8 @@ def create_folder(rtf_type: str) -> Path:
 
 
 def pre_process(signal, fs, rng: random.Random):
-    # Filter cardiac sounds
-    signal = remove_heart_sounds(signal, fs)
+    # Transient (click) removal
+    signal = remove_noise(signal, fs)
 
     # Duration normalization
     duration = len(signal)/fs

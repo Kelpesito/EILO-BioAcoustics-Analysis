@@ -8,7 +8,7 @@ Development of the **transient removal filter** of **EILO-BioAcoustics-Analysis*
 
 > The filter ([remove_noise.py](src/algorithm/remove_noise.py)) uses the parameters chosen by the [parameter optimization](PARAMETER_OPTIMIZATION.md) (configuration **C4**). The previous version (v4: thresholds selected by eye, every feature and rule, every constant configurable) is kept as [remove_noise_legacy.py](src/algorithm/remove_noise_legacy.py): the optimization and the evaluation use it ([🗄️ Legacy version (v4)](#️-legacy-version-v4)).
 
-> ⚠️ The current version is **not yet ported to the dataset pipeline**: `dataset/src/remove_heart_sounds.py` (used by `dataset/get_rtf.py`) still implements a previous version (see [📋 Status](#-status)).
+> The current version is used by the dataset pipeline: `dataset/src/remove_noise.py` (used by `dataset/get_rtf.py`) imports it (see [📋 Status](#-status)).
 
 ---
 
@@ -1034,4 +1034,4 @@ Figure functions of `denoise_summary_plots.ipynb`, from `remove_noise(..., retur
 - [x] Evaluation (`evaluation_denoise.ipynb`): experiment 1 (single artifact) and experiment 2 (several artifacts + idempotence).
 - [x] Optimization of the thresholds.
 - [x] Optimized version (`remove_noise.py`, C4); the previous one kept as `remove_noise_legacy.py`.
-- [ ] Port of the current version to the dataset pipeline.
+- [x] Port of the current version to the dataset pipeline.

@@ -144,6 +144,13 @@ EILO-BioAcoustics-Analysis/
 ---
 
 ## 📝 Changelog
+- **v3.0.0**
+    - Optimized denoising algorithm (C4) ported to the dataset pipeline:
+        - Removed `dataset/src/remove_heart_sounds.py` (previous version of the filter).
+        - New `dataset/src/remove_noise.py`: imports `denoising/src/algorithm/remove_noise.py`.
+        - `dataset/get_rtf.py`: `pre_process` uses `remove_noise`.
+        - `dataset/visualization_fragment.ipynb`: imports `src.remove_noise` instead of its copy of the previous filter.
+
 - **v2.4.0**
     - Optimized denoising algorithm:
         - `denoising/src/algorithm/remove_noise.py` renamed to `remove_noise_legacy.py` (v4): the optimization, the evaluation, the scripts and the notebooks use it.
