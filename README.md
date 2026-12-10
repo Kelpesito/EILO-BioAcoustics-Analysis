@@ -143,6 +143,12 @@ EILO-BioAcoustics-Analysis/
 ---
 
 ## 📝 Changelog
+- **v3.0.4**
+    - Denoising filter:
+        - border rule with `Z_EDGE = Z_CLICK`.
+        - The features `bands` and `r_med` of a candidate only use the samples of the fragment, not the padding of the SWT.
+    - Representation test: Prepared linear frequency; linear amplitude
+
 - **v3.0.3**
     - Binary classification (`Normal` vs. `Adventitious`) in the classification pipeline:
         - `classification/src/models/cnn2d.py`: new `CNNClassifier_Binary` (single logit, sigmoid); the encoder, embedding and classifier head shared with `CNNClassifier_MultiClass` in `CNNClassifierBase`. `build()` returns the binary model when `num_classes` is 1 or 2.

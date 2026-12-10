@@ -56,7 +56,7 @@ MIN_BANDS = 3  # Broadband click: bands with a detection >= MIN_BANDS ...
 R_MED = 12.844381751256511  # ... and median over the detected bands of the max envelope / reference >= R_MED
 Z_CLICK = 6.922092819520025  # Impulsive click: max impulsiveness score >= Z_CLICK
 EDGE_CLICK = 0.01  # s. Spans closer than this to a border ...
-Z_EDGE = 20  # ... are only clicks if also z_max > Z_EDGE (their real duration is unknown)
+Z_EDGE = Z_CLICK  # ... are only clicks if also z_max > Z_EDGE (their real duration is unknown)
 # Attenuation (phase 4, C4; see attenuate)
 G_FAC = 0.01455183608217564  # Level (times the reference) to which the clicks are brought down (~0: removed)
 GAIN_SMOOTH = 0.016458997433088637  # s. Gain smoothing (ramps at the edges of the attenuated zones)
@@ -502,7 +502,8 @@ def candidate_features(mask: np.ndarray, ratio: np.ndarray, z: np.ndarray, N: in
     candidates: list of dict
         For each candidate span (in time order; spans only in the padding are skipped):
         - a, b: first and last + 1 sample of the span (b can be in the padding)
-        - features: bands, r_med, z_max and at_border
+        - features: bands, r_med, z_max and at_border (bands and r_med only on the samples of the signal, a to
+          min(b, N))
     """
     z_near = impulsiveness_near(z, mask.shape[1], fs)
     edge = round(EDGE_CLICK*fs)
@@ -513,9 +514,12 @@ def candidate_features(mask: np.ndarray, ratio: np.ndarray, z: np.ndarray, N: in
         a, b = idx[0], idx[-1] + 1
         if a >= N:  # Only in the padding
             continue
-        detected = [i for i in range(mask.shape[0]) if mask[i, a:b].any()]
+        # bands and r_med only on the samples of the signal: the SWT is circular, so the padding wraps around to the
+        # start of the signal and can have detections that are not in the signal (e.g. a loud start)
+        b_signal = min(b, N)
+        detected = [i for i in range(mask.shape[0]) if mask[i, a:b_signal].any()]
         features = dict(bands=len(detected),
-                        r_med=np.median(ratio[detected, a:b].max(axis=1)),  # Only the bands with a detection
+                        r_med=np.median(ratio[detected, a:b_signal].max(axis=1)),  # Only the bands with a detection
                         z_max=z_near[a:b].max(),
                         at_border=a < edge or b > N - edge)
         candidates.append(dict(a=a, b=b, features=features))

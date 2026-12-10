@@ -208,7 +208,7 @@ The three entry points that tie these modules together:
 
 ### 🧱 CNN architecture — `cnn2d.py`
 
-`CNNClassifier_MultiClass` and `CNNClassifier_Binary` share the same plain encoder → embedding → classifier stack (`_CNNClassifierBase`), and only differ in the output layer. `depth` controls how many `ConvBlock`s are chained, and the filter count doubles at every block starting from `base_filters`:
+`CNNClassifier_MultiClass` and `CNNClassifier_Binary` share the same plain encoder → embedding → classifier stack (`CNNClassifierBase`), and only differ in the output layer. `depth` controls how many `ConvBlock`s are chained, and the filter count doubles at every block starting from `base_filters`:
 
 ```
 Input  (in_channels × 224 × 224)

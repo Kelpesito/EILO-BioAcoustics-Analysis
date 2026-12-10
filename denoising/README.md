@@ -200,6 +200,8 @@ The time spans where **some band** still has a detection are the **candidates**.
 |:--------|:-----------|
 | `bands` | Number of bands with a detection in the span |
 | `r_med` | Intensity: median over the detected bands of the maximum of envelope / reference in the span |
+
+`bands` and `r_med` only use the samples of the fragment: the SWT is circular, so the padding added to reach a valid length wraps around to the start of the fragment, and a loud start gives detections in the padding that are not in the signal.
 | `z_max` | Maximum **impulsiveness** in the span (±10 ms, `Z_TOLERANCE`): a robust **AR(6)** model of the fragment (Huber M-estimator, IRLS; AR click detector of Godsill & Rayner) predicts each sample, and `z` = \|prediction error\| / local robust scale (108 ms, `Z_WIN`). Respiratory, heart and tonal adventitious sounds are predictable (low `z`); the onset of a click is not |
 
 > The other features of v4 (`r_max`, widths, `misalign`, `isolation`) are not used by the rules of C3, so they are not computed ([🗄️ Legacy version (v4)](#️-legacy-version-v4)).
@@ -213,7 +215,7 @@ A candidate is a **click** (removed) if it meets **all the conditions of any** r
 | **1. Broadband click** | Strong in the bands where it is detected | `bands` ≥ 3 (`MIN_BANDS`) · `r_med` ≥ 12.8 (`R_MED`) |
 | **2. Impulsive click** | Not predicted by the AR model | `z_max` ≥ 6.92 (`Z_CLICK`) |
 
-- **Border rule:** a candidate closer than 10 ms to a border (`EDGE_CLICK`) is only a click if also `z_max` > 20 (`Z_EDGE`): its real duration is unknown (e.g. an adventitious sound cut by the annotation).
+- **Border rule:** a candidate closer than 10 ms to a border (`EDGE_CLICK`) is only a click if also `z_max` > 6.92 (`Z_EDGE` = `Z_CLICK`): its real duration is unknown (e.g. an adventitious sound cut by the annotation), so at a border only the impulsive clicks (rule 2) are removed, and a broadband click (rule 1) must be impulsive as well.
 - All the other candidates (heart sounds, bursts of adventitious sounds, breathing, …) are **kept**.
 
 > Crackles are removed on purpose: the target classes are the continuous adventitious sounds (in SPRSound this also removes the crackle part of `Wheeze+Crackle`, see [dataset step 7](../dataset/README.md#7️⃣-filter-fragments-by-label-and-duration--filter_datasetpy)).
@@ -244,7 +246,7 @@ Values of **C4**, chosen by the [parameter optimization](PARAMETER_OPTIMIZATION.
 | | `Z_WIN` / `Z_STEP` / `Z_TOLERANCE` | 108 / 5 / 10 ms | Local scale of the prediction error; tolerance around the span |
 | Rule 1 (3) | `MIN_BANDS` / `R_MED` | 3 / 12.8 | Broadband click |
 | Rule 2 (3) | `Z_CLICK` | 6.92 | Impulsive click |
-| Border | `EDGE_CLICK` / `Z_EDGE` | 10 ms / 20 | Border candidates also need `z_max` > `Z_EDGE` |
+| Border | `EDGE_CLICK` / `Z_EDGE` | 10 ms / 6.92 (= `Z_CLICK`) | Border candidates also need `z_max` > `Z_EDGE` (not optimized: 20 during the optimization) |
 | Attenuation (4) | `G_FAC` | 0.015 | Attenuation level (times the reference) |
 | | `LOCAL_BG` / `GAIN_SMOOTH` | 454 / 16.5 ms | Immediate background / gain smoothing |
 
@@ -252,7 +254,7 @@ Values of **C4**, chosen by the [parameter optimization](PARAMETER_OPTIMIZATION.
 
 - A click **inside a long sound** (e.g. within a stridor) is protected by step 4.
 - **Weak** clicks (little above their band background and predictable by the AR model) are missed.
-- Transients at the **borders** are only removed if they are very impulsive (`z_max` > 20).
+- Transients at the **borders** are only removed if they are impulsive (`z_max` > `Z_EDGE` = `Z_CLICK`): a broadband but predictable transient at a border is kept.
 - `G_FAC` ≈ 0 removes the signal under the strong artifacts too (a gap), and the output is **not idempotent**: a second pass finds clicks in 20–32 % of the mixtures of experiment 2 (v4: 3–9 %; [5.3](PARAMETER_OPTIMIZATION.md#53-evaluation-experiments)). The filter is meant to be applied once.
 - The parameters were optimized on synthetic mixtures (artifacts added to clean signals, [evaluation](#evaluation_denoiseipynb--evaluation-of-the-algorithm)).
 
@@ -335,7 +337,7 @@ Summary figures of the filter applied to a fragment ([📈 Summary figures](#-su
 
 ### Current version (C4)
 
-Fragment `9739`: 4 candidates, 2 of them clicks (one of them at the end border, with `z_max` = 123 > 20). Figures in `assets/example_C4/`.
+Summary figures of the filter applied to an example fragment.
 
 **Decomposition summary:** original signal; one row per band with the band signal (gray), filtered (green), envelope (blue), threshold `K` × reference (red), gain and removed component; filtered signal and removed component. With `G_FAC` ≈ 0 the gain drops to ~0 inside the detections of the clicks.
 
@@ -722,7 +724,7 @@ Same structure as [denoise_soundwaveletSWT.ipynb](#denoise_soundwaveletswtipynb-
 1. **Original code:** the same cell (Python version of `soundwaveletSWT.m`).
 2. **Adaptation to the project:** changes with respect to the original, with the parameters, features and rules of C4.
 3. **Functions:** the current version of the algorithm (same code as [remove_noise.py](src/algorithm/remove_noise.py)), with all the parameters as constants at the top.
-4. **Visualization + Example:** runs the filter on an example fragment (`9739`) and shows its 6 summary figures (without `isolation` and `misalign`), saved as `.png` in `assets/example_C4/`.
+4. **Visualization + Example:** runs the filter on an example fragment and shows its 6 summary figures (without `isolation` and `misalign`), saved as `.png` in `assets/example_C4/`.
 
 ### [denoise_summary_plots.ipynb](denoise_summary_plots.ipynb) — Development of the summary figures
 
