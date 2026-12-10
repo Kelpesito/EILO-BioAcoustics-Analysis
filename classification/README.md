@@ -51,18 +51,18 @@ classification/
     │   ├── dataloaders.py       ← train/val DataLoaders + inverse-frequency class weights
     │   └── transforms.py        ← SpecAugment-style augmentations (circular shift, time/freq mask, noise)
     ├── models/
-    │   └── cnn2d.py             ← configurable 2D-CNN classifier (CNNClassifier_MultiClass)
+    │   └── cnn2d.py             ← configurable 2D-CNN classifier (CNNClassifier_MultiClass / CNNClassifier_Binary)
     ├── training/
     │   ├── train.py             ← train/eval loop; single-fold fit() and 5-fold train_cv()
     │   ├── callbacks/
     │   │   ├── early_stopping.py ← early stopping on the monitored score
     │   │   ├── ema.py            ← exponential moving average of the monitored metric
     │   │   └── lwu_ca.py          ← linear warmup + cosine annealing LR schedule (alternative, not used by default)
-    │   └── losses.py            ← FocalLoss
+    │   └── losses.py            ← FocalLoss / BinaryFocalLoss
     ├── tuning/
     │   └── tune.py              ← Optuna hyperparameter search (model + training params)
     └── utils/
-        ├── build_loss.py        ← loss factory (cross-entropy / focal)
+        ├── build_loss.py        ← loss factory (cross-entropy / focal, multiclass / binary)
         ├── build_optimizer.py   ← optimizer factory (Adam / AdamW / SGD)
         ├── build_scheduler.py   ← LR scheduler factory (default: ReduceLROnPlateau; lwu_ca available as alternative)
         └── seed.py              ← reproducibility seeding
@@ -130,27 +130,36 @@ python classification/get_splits.py
 Searches the hyperparameters of the baseline 2D-CNN with [Optuna](https://optuna.org/), taking as input one of the time–frequency representations (RTFs) produced by the [📊 Dataset pipeline](../dataset/README.md). It is the command-line entry point of `tune()` (see [🏋️ Training and hyperparameter tuning](#️-training-and-hyperparameter-tuning) for the model, the monitored score, the [search space](#️-hyperparameter-search-space--tunepy) and the pruner):
 
 1. Loads `splits/splits.csv`.
-2. Creates an Optuna study named after the RTF (e.g. `STFT`) and runs `N_TRIALS` trials. Each trial trains a 4-class model (`FILTERED_IDX`: `Normal`, `Wheeze`, `Rhonchi`, `Stridor`) on folds 2–5 and validates it on **fold 1**; the test set (fold `-1`) is never used. The objective is the best EMA of the validation macro PR-AUC.
+2. Creates an Optuna study named after the RTF and the task (`<study>`: e.g. `STFT` or `STFT_binary`) and runs `N_TRIALS` trials. Each trial trains a model on folds 2–5 and validates it on **fold 1**; the test set (fold `-1`) is never used. The objective is the best EMA of the validation macro PR-AUC (binary task: PR-AUC of `Adventitious`).
 3. With `-s`, saves the study and its Optuna figures.
+
+The classification task (`-c`) selects the labels and the model:
+
+| Task | Labels (`splits.csv` column) | Model | `<study>` |
+|:-----|:-----------------------------|:------|:----------|
+| `multiclass` (default) | `FILTERED_IDX`: `Normal`, `Wheeze`, `Rhonchi`, `Stridor` (`label`) | `CNNClassifier_MultiClass`, 4 logits | `<type>` |
+| `binary` | `BINARY_IDX`: `Normal`, `Adventitious` (`category`) | `CNNClassifier_Binary`, 1 logit | `<type>_binary` |
 
 | Argument | Description |
 |:---------|:------------|
 | `-t`, `--type` | RTF used as input of the model (required). Available: `STFT` (reads `dataset/dataset/spectrogram/`) |
+| `-c`, `--classification` | Classification task: `multiclass` (default) or `binary` |
 | `-s`, `--save` | Save the Optuna study (SQLite) and its figures. Without it, only the TensorBoard logs are written |
 
 | Constant | Value | Role |
 |:---------|:------|:-----|
 | `N_TRIALS` | `5` | Number of trials of the study (`tune()` defaults to 100) |
-| `DF_CONFIG` | `id` / `label` / `fold` | Columns of `splits.csv` with the image name, the label and the fold |
+| `DF_CONFIG` | `id` / `label` / `fold` | Columns of `splits.csv` with the image name, the label and the fold (the label column is replaced by the one of the task) |
+| `TASKS` | `multiclass` / `binary` | Label dictionary, label column and suffix of the study name of each task |
 
 **Requires:** `classification/splits/splits.csv` (step 1) and `dataset/dataset/spectrogram/{id}.tiff` ([dataset step 6](../dataset/README.md#6️⃣-compute-timefrequency-representations--get_rtfpy)).
 
 **Generates:**
 ```
 classification/results/
-├── tensorboard/optuna/<type>/trial_<n>/   # always: curves + hyperparameters of each trial
-└── optuna/<type>/                         # only with -s
-    ├── <type>.db                          # Optuna study (SQLite)
+├── tensorboard/optuna/<study>/trial_<n>/  # always: curves + hyperparameters of each trial
+└── optuna/<study>/                        # only with -s
+    ├── <study>.db                         # Optuna study (SQLite)
     └── figures/
         └── {optimization_history, param_importances, intermediate_values,
              parallel_coordinate, slice}.{png, svg, html}
@@ -160,11 +169,12 @@ The parallel-coordinate and slice plots only show the 5 most important hyperpara
 
 **Run:**
 ```bash
-python classification/hyperparameter_tuning.py -t STFT        # TensorBoard logs only
-python classification/hyperparameter_tuning.py -t STFT -s     # + study and figures
+python classification/hyperparameter_tuning.py -t STFT                 # TensorBoard logs only
+python classification/hyperparameter_tuning.py -t STFT -s              # + study and figures
+python classification/hyperparameter_tuning.py -t STFT -c binary -s    # binary task (Normal vs. Adventitious)
 ```
 
-> With `-s`, if `<type>.db` already exists the study is **resumed**: the new trials are added to the stored ones. To start from scratch, delete `results/optuna/<type>/` and the matching `results/tensorboard/optuna/<type>/` folder.
+> With `-s`, if `<study>.db` already exists the study is **resumed**: the new trials are added to the stored ones. To start from scratch, delete `results/optuna/<study>/` and the matching `results/tensorboard/optuna/<study>/` folder. The two tasks use different studies, so a binary run never resumes a multiclass study.
 
 ---
 
@@ -178,14 +188,14 @@ The `src/` package implements the model, data pipeline, and training/tuning logi
 | `data` | `dataset.py` | `ImageDataset` — reads a fragment's `.tiff` RTF and its encoded label. `CachedImageDataset` — loads every image into memory once with the deterministic transforms already applied; only the augmentations run per item |
 | `data` | `dataloaders.py` | Builds train/val `DataLoader`'s for a given CV fold, plus a train-evaluation `DataLoader` (training set without augmentation, used for the per-epoch training metrics); normalization is now done **per image** inside `transforms.py` rather than from a precomputed training-fold mean/std. The [class imbalance](../dataset/README.md#-results-1) is handled in the loss through inverse-frequency class weights (unnormalized; `FocalLoss` divides by the sum of the weights in each batch) rather than by oversampling (`WeightedRandomSampler` is kept commented out). `cache=True` (default) uses `CachedImageDataset` |
 | `data` | `transforms.py` | Deterministic transforms (`ToTensor` + `Resize` + per-image `Normalize`) and SpecAugment-style augmentation for the training set only: random **circular** temporal shift, time/frequency masking, Gaussian noise |
-| `models` | `cnn2d.py` | `CNNClassifier_MultiClass` — configurable 2D-CNN baseline (stacked `Conv→BatchNorm→LeakyReLU→Dropout` blocks, global-average-pooled embedding, MLP head); serves as the "Baseline" architecture in [stage 4](#️-modify-the-cnn-stage-4) |
+| `models` | `cnn2d.py` | `CNNClassifier_MultiClass` / `CNNClassifier_Binary` — configurable 2D-CNN baseline (stacked `Conv→BatchNorm→LeakyReLU→Dropout` blocks, global-average-pooled embedding, MLP head), with one logit per class or a single logit; serves as the "Baseline" architecture in [stage 4](#️-modify-the-cnn-stage-4) |
 | `training` | `train.py` | Shared train/eval loop — `fit()` (single fold) and `train_cv()` (5-fold CV); see below |
 | `training` | `callbacks/early_stopping.py` | Early stopping on the [monitored score](#-monitored-score--ema-of-validation-macro-pr-auc) |
 | `training` | `callbacks/ema.py` | `EMA` — exponential moving average used to smooth the monitored metric across epochs |
 | `training` | `callbacks/lwu_ca.py` | Linear warmup + cosine annealing LR schedule (alternative scheduler, not used by default — see [scheduler section](#-learning-rate-scheduler--build_schedulerpy)) |
-| `training` | `losses.py` | `FocalLoss`, for the class-imbalanced label distribution |
+| `training` | `losses.py` | `FocalLoss` (multiclass) and `BinaryFocalLoss` (single logit), for the class-imbalanced label distribution. Both weight each sample by its class weight and divide by the sum of the weights; `BinaryFocalLoss` gives the same value as `FocalLoss` on the 2-class logits `(0, z)` |
 | `tuning` | `tune.py` | Optuna hyperparameter search (`tune()`); see below |
-| `utils` | `build_loss.py` / `build_optimizer.py` / `build_scheduler.py` | Factories building the loss (CE / focal), optimizer (Adam / AdamW / SGD), and LR scheduler (`ReduceLROnPlateau` by default, or `lwu_ca`) from a plain hyperparameter dict |
+| `utils` | `build_loss.py` / `build_optimizer.py` / `build_scheduler.py` | Factories building the loss (CE / focal; binary versions with `binary=True`), optimizer (Adam / AdamW / SGD), and LR scheduler (`ReduceLROnPlateau` by default, or `lwu_ca`) from a plain hyperparameter dict |
 | `utils` | `seed.py` | Fixes all random seeds for reproducibility |
 
 The three entry points that tie these modules together:
@@ -198,7 +208,7 @@ The three entry points that tie these modules together:
 
 ### 🧱 CNN architecture — `cnn2d.py`
 
-`CNNClassifier_MultiClass` is a plain encoder → embedding → classifier stack. `depth` controls how many `ConvBlock`s are chained, and the filter count doubles at every block starting from `base_filters`:
+`CNNClassifier_MultiClass` and `CNNClassifier_Binary` share the same plain encoder → embedding → classifier stack (`_CNNClassifierBase`), and only differ in the output layer. `depth` controls how many `ConvBlock`s are chained, and the filter count doubles at every block starting from `base_filters`:
 
 ```
 Input  (in_channels × 224 × 224)
@@ -220,33 +230,50 @@ AdaptiveAvgPool2d(1) → Flatten
 Linear → BatchNorm1d                       (embedding_dim)      ← feature embedding
    │
    ▼
-Linear → BatchNorm1d → LeakyReLU → Dropout (hidden_dim)
+LeakyReLU → Linear → BatchNorm1d → LeakyReLU → Dropout (hidden_dim)
    │
    ▼
-Linear → logits                            (num_classes: 7 by default, 4 with FILTERED_IDX)
+Linear → logits                            (multiclass: num_classes, 7 by default, 4 with FILTERED_IDX;
+                                            binary: a single logit, BINARY_IDX)
 ```
 
 `forward_features()` exposes the embedding on its own (before the classifier head), which the later ablation stages (fusion, attention, alternative classifier heads) build on top of.
+
+`build()` returns the binary classifier when `num_classes` is 1 or 2 (`is_binary()`, the same rule used by the loss and the metrics), and the multiclass one otherwise:
+
+| | `CNNClassifier_MultiClass` | `CNNClassifier_Binary` |
+|:--|:--|:--|
+| `forward()` | Logits, `(batch, num_classes)` | Logit of the positive class (`Adventitious`), `(batch,)` |
+| `predict_proba()` | Softmax, `(batch, num_classes)` | Sigmoid, `(batch,)` |
+| `predict()` | `argmax` | `p ≥ threshold` (0.5 by default) |
+| Loss (`build_loss.py`) | `FocalLoss` / `CrossEntropyLoss` | `BinaryFocalLoss` (`ce` ≡ `gamma = 0`) |
+
+`predict_proba()` and `predict()` run without gradients and do not change the mode of the model: call `model.eval()` first.
 
 ### 📈 Monitored score — EMA of validation macro PR-AUC
 
 The learning-rate scheduler, early stopping, Optuna pruning and the Optuna objective all use **the same score**: an exponential moving average (`callbacks/ema.py`) of the validation **macro PR-AUC**, updated once per epoch:
 
 ```
-score_1 = PR-AUC_1
-score_t = α · PR-AUC_t + (1 − α) · score_{t−1}        (α = EMA_ALPHA = 0.5)
+m_0     = 0
+m_t     = α · PR-AUC_t + (1 − α) · m_{t−1}
+score_t = m_t / (1 − (1 − α)^t)                       (α = EMA_ALPHA = 0.25)
 ```
+
+The division by `1 − (1 − α)^t` is a **bias correction**: it renormalizes the weights of the epochs seen so far to sum to 1, so `score_1 = PR-AUC_1`, as with the plain EMA initialized with the first value (`score_t = α · PR-AUC_t + (1 − α) · score_{t−1}`, still available with `EMA(..., bias_correction=False)`). Unlike the plain EMA, it does not keep the first epoch, usually the worst, with an excess weight `(1 − α)^{t−1}`: in the first epochs it follows the rising metric with less lag (effective smoothing factor `α / (1 − (1 − α)^t)`: 1, 0.57, 0.43, … → 0.25). Both converge after ~10 epochs (`0.75^10 ≈ 0.06`).
 
 | Constant (`train.py`) | Value | Role |
 |:----------------------|:------|:-----|
-| `MONITOR_METRIC` | `"pr_auc"` | Key of the `evaluate()` metric being smoothed (macro average precision, one-vs-rest) |
-| `EMA_ALPHA` | `0.5` | Smoothing factor (lower = smoother, but lags more) |
+| `MONITOR_METRIC` | `"pr_auc"` | Key of the `evaluate()` metric being smoothed (macro average precision, one-vs-rest; binary: average precision of `Adventitious`) |
+| `EMA_ALPHA` | `0.25` | Smoothing factor (lower = smoother, but lags more); the only definition, shared by both tasks |
 | `MIN_DELTA` | `1e-3` | Minimum absolute improvement of the score, shared by `ReduceLROnPlateau` (`threshold`) and `EarlyStopping` (`min_delta`) |
 
 Why this score:
 
 - **Macro PR-AUC** weights the four classes equally (so the rare `Stridor`/`Rhonchi` count as much as `Normal`), focuses on the positive class of each one-vs-rest problem (so it is not inflated by the ~90% `Normal` majority, unlike ROC-AUC or MCC), and is **threshold-free**: it is computed from probabilities rather than from `argmax` predictions, so it changes smoothly instead of jumping whenever a single minority fragment flips class. Decision thresholds can be tuned afterwards, independently of model selection.
-- **The EMA** damps the remaining epoch-to-epoch noise, which is large because each validation fold contains only 1–2 `Stridor` patients. Without smoothing, early stopping and Optuna would pick lucky spikes (an optimistically biased score), and the scheduler/pruner would react to noise.
+- **The EMA** damps the remaining epoch-to-epoch noise, which is large because each validation fold contains only 1–2 `Stridor` patients. Without smoothing, early stopping and Optuna would pick lucky spikes (an optimistically biased score), and the scheduler/pruner would react to noise. The price is a lag of about `(1 − α) / α = 3` epochs behind the raw metric: the scheduler reacts later to a plateau, and the best model state (the epoch of the highest smoothed score) can come a few epochs after the peak of the raw metric. Keeping the state of the raw peak instead would bring back the optimistic bias the EMA avoids.
+
+**Binary classifier.** `evaluate()` expands the sigmoid output `p` to the class probabilities `(1 − p, p)` and predicts `Adventitious` when `p ≥ 0.5`. The F1, balanced-accuracy, MCC and per-class metrics are computed over both classes, `Normal` and `Adventitious`, as in the multiclass case. The PR-AUC that is monitored (`pr_auc`), however, is the one of **`Adventitious` only**, not the macro average. With ~90% `Normal` fragments, the PR-AUC of `Normal` stays close to 1 for any reasonable model, so averaging it in would only dilute the differences in the minority class. The PR-AUC of `Normal` is still logged as a per-class metric.
 
 The best model state kept by early stopping is the one with the highest smoothed score, and `fit()` returns that value as `final_metrics["best_score_ema"]` (the Optuna objective). The raw per-epoch metrics (including `val_pr_auc` and `val_f1_macro`) are still logged, together with `val_score_ema`, in the training history.
 
@@ -302,7 +329,7 @@ The best model state kept by early stopping is the one with the highest smoothed
 | `lr_max` | `[5e-5, 1e-3]` (log) | Initial learning rate passed to the optimizer |
 | `weight_decay` | `[5e-5, 5e-2]` (log) | Decoupled weight decay (AdamW) |
 | `optimizer_name` | `adamw` (fixed) | Not tuned; `build_optimizer.py` still supports `adam` / `sgd` |
-| `loss_name` | `fl` (fixed) | Not tuned; always `FocalLoss` (`build_loss.py` still supports `ce`) |
+| `loss_name` | `fl` (fixed) | Not tuned; always `FocalLoss` (`BinaryFocalLoss` for the binary task; `build_loss.py` still supports `ce`) |
 | `gamma_focal` | `[0.0, 4.0]` | Always sampled, since the loss is fixed to focal (`gamma = 0` ≡ weighted cross-entropy) |
 
 ### 📊 TensorBoard logs
@@ -320,7 +347,7 @@ The `SummaryWriter` is created (and closed) by the caller and passed to `fit()`,
 |:----|:--------|
 | `loss/{train, val}` | Focal loss |
 | `balanced_accuracy/…`, `f1_macro/…`, `f1_weighted/…`, `mcc/…` | Global metrics, `train` and `val` |
-| `pr_auc/{train, val, val_ema}` | Macro PR-AUC; `val_ema` is the [monitored score](#-monitored-score--ema-of-validation-macro-pr-auc) seen by the scheduler, early stopping and pruner |
+| `pr_auc/{train, val, val_ema}` | Macro PR-AUC (binary: PR-AUC of `Adventitious`); `val_ema` is the [monitored score](#-monitored-score--ema-of-validation-macro-pr-auc) seen by the scheduler, early stopping and pruner |
 | `f1_per_class_{train, val}/<class>` | Per-class F1 |
 | `pr_auc_per_class_{train, val}/<class>` | Per-class PR-AUC (one-vs-rest average precision) |
 | `lr` | Learning rate |
@@ -471,7 +498,7 @@ classification/
             └── <model_name>_fold_{1..5}.pt   # trained weights, one per CV fold
 ```
 
-`splits.csv` is fold `-1` for the held-out test set and `1`–`5` for the train/val cross-validation folds (see [step 1](#1️⃣-build-patient-level-data-splits--get_splitspy)). `results/` and `models/` are only created once `train_cv()` or `tune()` is run, and `<model_name>`/`<study_name>` are chosen per experiment (e.g. one per ablation-study configuration); `hyperparameter_tuning.py` uses the RTF type as `<study_name>` (e.g. `STFT`).
+`splits.csv` is fold `-1` for the held-out test set and `1`–`5` for the train/val cross-validation folds (see [step 1](#1️⃣-build-patient-level-data-splits--get_splitspy)). `results/` and `models/` are only created once `train_cv()` or `tune()` is run, and `<model_name>`/`<study_name>` are chosen per experiment (e.g. one per ablation-study configuration); `hyperparameter_tuning.py` uses the RTF type as `<study_name>` (e.g. `STFT`), with a `_binary` suffix for the binary task (e.g. `STFT_binary`).
 
 ---
 
@@ -483,7 +510,7 @@ Interactive counterpart to [`get_splits.py`](#1️⃣-build-patient-level-data-s
 
 ### [training.ipynb](training.ipynb) — Hyperparameter tuning and cross-validation *(work in progress)*
 
-Drives the [training and hyperparameter tuning](#️-training-and-hyperparameter-tuning) infrastructure in `src/`: loads `splits/splits.csv`, then runs an Optuna study via `tune()` over a chosen input representation (e.g. `STFT` spectrograms). The hyperparameter-tuning part now has its script counterpart, [`hyperparameter_tuning.py`](#2️⃣-tune-the-hyperparameters--hyperparameter_tuningpy) (step 2), following the same pattern as `get_splits.py`/`data_splits.ipynb`. The notebook is **not yet finished** — the cross-validation (`train_cv()`) stage it is meant to host has not been tested end-to-end and has no script yet.
+Drives the [training and hyperparameter tuning](#️-training-and-hyperparameter-tuning) infrastructure in `src/`: loads `splits/splits.csv`, then runs an Optuna study via `tune()` over a chosen input representation (e.g. `STFT` spectrograms). `TASK` selects the classification task as `-c` does in the script: `"multiclass"` (`FILTERED_IDX`, `label`, study `STFT`) or `"binary"` (`BINARY_IDX`, `category`, study `STFT_binary`); `num_classes` and the study name follow from it. The hyperparameter-tuning part now has its script counterpart, [`hyperparameter_tuning.py`](#2️⃣-tune-the-hyperparameters--hyperparameter_tuningpy) (step 2), following the same pattern as `get_splits.py`/`data_splits.ipynb`. The notebook is **not yet finished** — the cross-validation (`train_cv()`) stage it is meant to host has not been tested end-to-end and has no script yet.
 
 ---
 

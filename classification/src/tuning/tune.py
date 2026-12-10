@@ -89,8 +89,9 @@ def objective(
         1. Select hyperparameters
         2. Build the model
         3. Train the model
-        4. Get objective variable: best EMA of validation macro PR-AUC (the same smoothed score
-           that drives ReduceLROnPlateau, EarlyStopping and pruning in `fit`)
+        4. Get objective variable: best EMA of validation macro PR-AUC (binary: PR-AUC of the
+           positive class) (the same smoothed score that drives ReduceLROnPlateau, EarlyStopping
+           and pruning in `fit`)
 
     The training curves and the hyperparameters of the trial (also if pruned) are logged to
     TensorBoard in classification/results/tensorboard/optuna/{study_name}/trial_{number}.
@@ -133,7 +134,7 @@ def objective(
     in_channels: int, optional
         Number of input channels (default = 1)
     num_classes: int, optional
-        Number of output classes (default = 7)
+        Number of output classes (default = 7; 1 or 2: binary classifier, see `is_binary`)
     max_epochs: int, optional
         Number of epochs to train for so long (default = MAX_EPOCHS)
     device: torch.device, optional
@@ -142,7 +143,7 @@ def objective(
     Returns
     -------
     float
-        Objective variable: best EMA of validation macro PR-AUC
+        Objective variable: best EMA of validation macro PR-AUC (binary: PR-AUC of the positive class)
     """
     
     set_seed()
@@ -262,7 +263,7 @@ def tune(
     in_channels: int, optional
         Number of input channels (default = 1)
     num_classes: int, optional
-        Number of output classes (default = 7)
+        Number of output classes (default = 7; 1 or 2: binary classifier, see `is_binary`)
     max_epochs: int, optional
         Number of epochs to train for so long (default = MAX_EPOCHS)
     device: torch.device, optional
@@ -306,7 +307,7 @@ def tune(
         show_progress_bar=True,
     )
     
-    print("Best score (EMA of macro PR-AUC):", study.best_value)
+    print("Best score (EMA of PR-AUC):", study.best_value)
     print("Best params:")
     for param, value in study.best_params.items():
         print(f"{param}: {value}")

@@ -20,7 +20,7 @@ from optuna.trial import Trial
 from tqdm.auto import tqdm
 
 from src.data.dataloaders import get_dataloaders
-from src.models.cnn2d import build
+from src.models.cnn2d import build, is_binary
 from src.utils.build_loss import build_loss_function
 from src.utils.build_optimizer import build_optimizer
 from src.utils.build_scheduler import build_scheduler
@@ -37,8 +37,9 @@ MAX_EPOCHS = 120
 IMG_SIZE = 224
 
 # Monitored metric (ReduceLROnPlateau, EarlyStopping and Optuna): EMA of validation macro PR-AUC
+# (binary: PR-AUC of the positive class)
 MONITOR_METRIC = "pr_auc"
-EMA_ALPHA = 0.5
+EMA_ALPHA = 0.25  # Smoothing factor of the EMA (bias-corrected, see callbacks/ema.py)
 MIN_DELTA = 1e-3  # Minimum improvement of the monitored metric (ReduceLROnPlateau and EarlyStopping)
 
 EARLYSTOPPING_PATIENCE = 15
@@ -145,10 +146,12 @@ def evaluate(
         1. For each batch:
             1. Perform a forward pass -> logits
             2. Calculate the loss
-            3. Calculate the probabilities: logits -> probs
-        2. Calculate the predictions: probs -> pred
-        3. Calculate metrics
-    
+            3. Calculate the probabilities: logits -> probs (softmax; binary: sigmoid of the single
+               logit p, expanded to (1 - p, p))
+        2. Calculate the predictions: probs -> pred (argmax; binary: p >= 0.5)
+        3. Calculate metrics (binary: per-class, F1 and accuracy metrics over both classes; PR-AUC
+           of the positive class)
+
     Parameters
     ----------
     model: nn.Module
@@ -158,7 +161,7 @@ def evaluate(
     criterion: nn.Module
         The loss function
     num_classes: int
-        Number of output classes
+        Number of output classes (1 or 2: binary classifier, see `is_binary`)
     class_to_idx: dict[str, int]
         Dictionary relating the original label to ordinal encoding label
     device: torch.device, optional
@@ -179,7 +182,7 @@ def evaluate(
         - mcc: float
             Evaluation Mathew's Correlation Coefficient
         - pr_auc: float
-            Evaluation macro PR-AUC
+            Evaluation macro PR-AUC (binary: PR-AUC of the positive class)
         - f1_per_class: dict
             Evaluation F1 score for each class
         - pr_auc_per_class: dict
@@ -188,6 +191,9 @@ def evaluate(
             Support value for each class
     """
     model.eval()
+
+    binary = is_binary(num_classes)
+    n_labels = 2 if binary else num_classes  # Number of classes in the metrics
 
     total_loss = 0.0
     all_labels = []
@@ -199,7 +205,11 @@ def evaluate(
 
         logits = model(images)
         loss = criterion(logits, labels)
-        probs = torch.softmax(logits, dim=1)
+        if binary:
+            p = torch.sigmoid(logits)                   # [B], probability of the positive class
+            probs = torch.stack([1 - p, p], dim=1)      # [B, 2]
+        else:
+            probs = torch.softmax(logits, dim=1)        # [B, C]
 
         total_loss += loss.item() * images.size(0)
         all_labels.append(labels.cpu().numpy())
@@ -207,16 +217,22 @@ def evaluate(
 
     y_true = np.concatenate(all_labels)
     y_prob = np.concatenate(all_probs)
-    y_pred = np.argmax(y_prob, axis=1)
+    if binary:
+        y_pred = (y_prob[:, 1] >= 0.5).astype(int)
+    else:
+        y_pred = np.argmax(y_prob, axis=1)
 
     idx_to_class = {v: k for k, v in class_to_idx.items()}
-    labels_order = [idx_to_class[i] for i in range(num_classes)]
+    labels_order = [idx_to_class[i] for i in range(n_labels)]
 
     _, _, f1_per_class, support = precision_recall_fscore_support(
-        y_true, y_pred, labels=list(range(num_classes)), zero_division=0
+        y_true, y_pred, labels=list(range(n_labels)), zero_division=0
     )
 
-    pr_auc_per_class = average_precision_score(np.eye(num_classes)[y_true], y_prob, average=None)
+    pr_auc_per_class = average_precision_score(np.eye(n_labels)[y_true], y_prob, average=None)
+
+    # Macro PR-AUC; binary: PR-AUC of the positive class only (the Normal one is reported per class)
+    pr_auc = pr_auc_per_class[1] if binary else pr_auc_per_class.mean()
 
     metrics = {
         "loss": total_loss / len(loader.dataset),
@@ -224,7 +240,7 @@ def evaluate(
         "f1_macro": f1_score(y_true, y_pred, average="macro", zero_division=0),
         "f1_weighted": f1_score(y_true, y_pred, average="weighted", zero_division=0),
         "mcc": matthews_corrcoef(y_true, y_pred),
-        "pr_auc": pr_auc_per_class.mean(),
+        "pr_auc": pr_auc,
         "f1_per_class": dict(zip(labels_order, f1_per_class)),
         "pr_auc_per_class": dict(zip(labels_order, pr_auc_per_class)),
         "support_per_class": dict(zip(labels_order, support)),
@@ -342,8 +358,8 @@ def fit(
 
     The learning rate scheduler (ReduceLROnPlateau), the early stopping and the Optuna pruning are
     all driven by the same monitored score: the Exponential Moving Average (EMA_ALPHA) of the
-    validation macro PR-AUC (MONITOR_METRIC). The best model state is the one with the highest
-    smoothed score.
+    validation macro PR-AUC (MONITOR_METRIC; binary: PR-AUC of the positive class). The best model
+    state is the one with the highest smoothed score.
 
     The metrics of every epoch are written to TensorBoard through `writer` (see `log_epoch`). The
     writer is created and closed by the caller.
@@ -364,7 +380,7 @@ def fit(
     params: dict
         Dictionary with the hyperparameters for model and training definition
     num_classes: int
-        Number of output classes
+        Number of output classes (1 or 2: binary classifier, see `is_binary`)
     class_to_idx: dict[str, int]
         Dictionary relating the original label to ordinal encoding label
     writer: SummaryWriter
@@ -422,7 +438,9 @@ def fit(
     class_weights = dataloaders["class_weights"].to(device)
 
     # Build the loss function
-    criterion = build_loss_function(**params, class_weights=class_weights)
+    criterion = build_loss_function(
+        **params, class_weights=class_weights, binary=is_binary(num_classes)
+    )
     
     # Build the optimizer
     optimizer = build_optimizer(model=model, **params)
@@ -664,7 +682,7 @@ def train_cv(
     in_channels: int, optional
         Number of input channels (default = 1)
     num_classes: int, optional
-        Number of output classes (default = 7)
+        Number of output classes (default = 7; 1 or 2: binary classifier, see `is_binary`)
     device: torch.device, optional
         The device object ("cuda" or "cpu") (default = DEVICE)
     save: bool, optional

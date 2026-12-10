@@ -143,6 +143,14 @@ EILO-BioAcoustics-Analysis/
 ---
 
 ## 📝 Changelog
+- **v3.0.3**
+    - Binary classification (`Normal` vs. `Adventitious`) in the classification pipeline:
+        - `classification/src/models/cnn2d.py`: new `CNNClassifier_Binary` (single logit, sigmoid); the encoder, embedding and classifier head shared with `CNNClassifier_MultiClass` in `CNNClassifierBase`. `build()` returns the binary model when `num_classes` is 1 or 2.
+        - `classification/src/training/losses.py`: new `BinaryFocalLoss`. `build_loss.py` builds it with `binary=True`.
+        - `classification/src/training/train.py`: `fit()` builds the binary loss and `evaluate()` the binary metrics (probabilities `(1 − p, p)`, prediction `p ≥ 0.5`). The monitored score in binary is the EMA of the PR-AUC of `Adventitious`, not the macro PR-AUC.
+        - `classification/hyperparameter_tuning.py`: new `-c`/`--classification` argument.
+    - Monitored score: bias-corrected EMA, with `EMA_ALPHA = 0.25`.
+
 - **v3.0.2**
     - Pre-processing separated from the RTF computation: the dataset pipeline has 7 steps.
         - New step 5 `dataset/pre_process_fragments.py`: transient removal, duration normalization and standardization of each fragment → `dataset/dataset/preprocessed/{id}.wav`.
