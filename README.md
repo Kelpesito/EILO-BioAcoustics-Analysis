@@ -143,11 +143,14 @@ EILO-BioAcoustics-Analysis/
 ---
 
 ## 📝 Changelog
+- **v3.0.7**
+    - Representation test: Prepared linear frequency; linear amplitude; custom colormap.
+
 - **v3.0.6**
-    - Representation test: Prepared linear frequency; log amplitude
+    - Representation test: Prepared linear frequency; log amplitude.
 
 - **v3.0.5**
-    - Representation test: Prepared log frequency; linear amplitude
+    - Representation test: Prepared log frequency; linear amplitude.
 
 - **v3.0.4**
     - Denoising filter:
