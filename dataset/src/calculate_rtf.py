@@ -62,10 +62,10 @@ def calculate_stft(signal: np.ndarray, fs: float) -> np.ndarray:
     # spectrogram_dB = 10*np.log10(spectrogram_masked/spectrogram_masked.max() + EPS)  # Convertir a dB
     
     # log frequency
-    # f_log = np.geomspace(f_masked.min(), f_masked.max(), len(f_masked))
-    # S_log = interp1d(f_masked, spectrogram_dB, axis=0, kind="linear")(f_log)
+    f_log = np.geomspace(f_masked.min(), f_masked.max(), len(f_masked))
+    S_log = interp1d(f_masked, spectrogram_masked/spectrogram_masked.max(), axis=0, kind="linear")(f_log)
     
-    return spectrogram_masked/spectrogram_masked.max()
+    return S_log
 
 
 CALCULATE_RTF = {"STFT": calculate_stft}

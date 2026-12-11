@@ -143,6 +143,9 @@ EILO-BioAcoustics-Analysis/
 ---
 
 ## 📝 Changelog
+- **v3.0.5**
+    - Representation test: Prepared log frequency; linear amplitude
+
 - **v3.0.4**
     - Denoising filter:
         - border rule with `Z_EDGE = Z_CLICK`.
