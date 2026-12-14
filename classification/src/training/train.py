@@ -33,7 +33,7 @@ from .callbacks.ema import EMA
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 WARMUP_EPOCHS = 5
-MAX_EPOCHS = 120
+MAX_EPOCHS = 200
 IMG_SIZE = 224
 
 # Monitored metric (ReduceLROnPlateau, EarlyStopping and Optuna): EMA of validation macro PR-AUC

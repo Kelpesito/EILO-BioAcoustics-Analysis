@@ -15,15 +15,20 @@ from optuna.study import Study
 from optuna.trial import Trial
 
 from src.models.cnn2d import build
-from src.training.train import fit
+from src.training.train import MAX_EPOCHS, fit
 from src.utils.seed import set_seed
 
 
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-MAX_EPOCHS = 120
 N_TRIALS = 150
 N_STARTUP_TRIALS = 15  # Random trials before the TPE sampler starts (10% of N_TRIALS)
+
+# Hyperband pruner: a single bracket, which keeps approximately the best half of the trials at
+# epochs 20, 40, 80 and 160
+PRUNER_MIN_RESOURCE = 20  # First epoch with pruning (early stopping can still stop a trial before)
+PRUNER_MAX_RESOURCE = 30  # Only sets the number of brackets (1 if < 40), it does not limit the epochs
+PRUNER_REDUCTION_FACTOR = 2  # Keep the best 1/2 of the trials at each cut
 
 CLASSIFICATION_PATH = Path("classification")
 RESULTS_PATH = CLASSIFICATION_PATH / "results"
@@ -294,9 +299,9 @@ def tune(
         direction="maximize",
         sampler=optuna.samplers.TPESampler(seed=42, n_startup_trials=N_STARTUP_TRIALS),
         pruner=optuna.pruners.HyperbandPruner(
-            min_resource=10,
-            max_resource=max_epochs,
-            reduction_factor=3,
+            min_resource=PRUNER_MIN_RESOURCE,
+            max_resource=PRUNER_MAX_RESOURCE,
+            reduction_factor=PRUNER_REDUCTION_FACTOR,
         ),
         storage=f"sqlite:///{RESULTS_OPTUNA_PATH / study_name / study_name}.db" if save else None,
         load_if_exists=True,

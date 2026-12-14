@@ -143,6 +143,11 @@ EILO-BioAcoustics-Analysis/
 ---
 
 ## 📝 Changelog
+- **v3.1.1**
+    - Hyperparameter tuning (`classification/src/tuning/tune.py`):
+        - Hyperband pruner: `min_resource = 20` (before, 10), `max_resource = 30` (before, 120) and `reduction_factor = 2` (before, 3). Less aggressive cuts (epochs 20, 40, 80 and 160), and no trial is pruned before epoch 20.
+    - `MAX_EPOCHS = 200` (before, 120), defined only in `classification/src/training/train.py` and shared by the hyperparameter tuning and the cross-validation.
+
 - **v3.1.0**
     - Larger hyperparameter search space of the 2D-CNN (`classification/src/tuning/tune.py`):
         - `depth`: up to 7 convolutional blocks (before, 5), the maximum for a 224 × 224 input.
