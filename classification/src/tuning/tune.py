@@ -22,7 +22,8 @@ from src.utils.seed import set_seed
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 MAX_EPOCHS = 120
-N_TRIALS = 100
+N_TRIALS = 150
+N_STARTUP_TRIALS = 15  # Random trials before the TPE sampler starts (10% of N_TRIALS)
 
 CLASSIFICATION_PATH = Path("classification")
 RESULTS_PATH = CLASSIFICATION_PATH / "results"
@@ -96,10 +97,14 @@ def objective(
     The training curves and the hyperparameters of the trial (also if pruned) are logged to
     TensorBoard in classification/results/tensorboard/optuna/{study_name}/trial_{number}.
 
+    The powers of 2 ({...} below) are sampled through their exponent, as `log2_{name}`. The actual
+    values of all the hyperparameters are stored in the user attribute "params" of the trial.
+
     Hyperparameters:
     - **Model hyperparameters:**
-        - depth: int [2, 5]
-        - base_filters: {8, 16, 32}
+        - depth: int [2, 7] (7 is the maximum for a 224x224 input: each block halves it, down to 1x1)
+        - base_filters: {8, 16, 32, 64}
+        - max_filters: {256, 512, 1024}
         - alpha_leaky_relu: float [0.001, 0.3] log
         - embedding_dim: {32, 64, 128, 256, 512, 1024}
         - hidden_dim: {32, 64, 128, 256, 512, 1024}
@@ -107,7 +112,7 @@ def objective(
         - dropout_fc: float [0.0, 0.4]
 
     - **Training hyperparameters:**
-        - batch_size: 32 (fixed)
+        - batch_size: {16, 32, 64, 128}
         - lr_max: float [5e-5, 1e-3] log
         # - lr_min_ratio: float [3e-3, 1e-1] log
         # - num_epochs: int [20, 100]
@@ -147,17 +152,20 @@ def objective(
     """
     
     set_seed()
+    # Powers of 2 are sampled through their exponent, so that the sampler knows their order
+
     # Model hyperparameters
-    depth = trial.suggest_int("depth", 2, 5)
-    base_filters = trial.suggest_categorical("base_filters", [8, 16, 32])
+    depth = trial.suggest_int("depth", 2, 7)
+    base_filters = 2 ** trial.suggest_int("log2_base_filters", 3, 6)  # 8 to 64
+    max_filters = 2 ** trial.suggest_int("log2_max_filters", 8, 10)  # 256 to 1024
     alpha_leaky_relu = trial.suggest_float("alpha_leaky_relu", 0.001, 0.3, log=True)
-    embedding_dim = trial.suggest_categorical("embedding_dim", [32, 64, 128, 256, 512, 1024])
-    hidden_dim = trial.suggest_categorical("hidden_dim", [32, 64, 128, 256, 512, 1024])
+    embedding_dim = 2 ** trial.suggest_int("log2_embedding_dim", 5, 10)  # 32 to 1024
+    hidden_dim = 2 ** trial.suggest_int("log2_hidden_dim", 5, 10)  # 32 to 1024
     dropout_cnn = trial.suggest_float("dropout_cnn", 0.0, 0.1)
     dropout_fc = trial.suggest_float("dropout_fc", 0.0, 0.4)
     
     # Training hyperparameters
-    batch_size = 32
+    batch_size = 2 ** trial.suggest_int("log2_batch_size", 4, 7)  # 16 to 128
     lr_max = trial.suggest_float("lr_max", 5e-5, 1e-3, log=True)
     # lr_min_ratio = trial.suggest_float("lr_min_ratio", 3e-3, 1e-1, log=True)
     # num_epochs = trial.suggest_int("num_epochs", 20, 100)
@@ -169,6 +177,7 @@ def objective(
     params = {
         "depth": depth,
         "base_filters": base_filters,
+        "max_filters": max_filters,
         "alpha_leaky_relu": alpha_leaky_relu,
         "embedding_dim": embedding_dim,
         "hidden_dim": hidden_dim,
@@ -182,7 +191,9 @@ def objective(
         "optimizer_name": optimizer_name,
         "loss_name": loss_name,
         "gamma_focal": gamma_focal if loss_name == "fl" else None,
-    }    
+    }
+    # trial.params has the exponents (log2_*): keep the actual values, as expected by `train_cv`
+    trial.set_user_attr("params", params)
     
         
     # Build the model
@@ -196,6 +207,7 @@ def objective(
         dropout_fc=dropout_fc,
         in_channels=in_channels,
         num_classes=num_classes,
+        max_filters=max_filters,
     ).to(device)
 
     # Train the model
@@ -280,7 +292,7 @@ def tune(
     study = optuna.create_study(
         study_name=study_name,
         direction="maximize",
-        sampler=optuna.samplers.TPESampler(seed=42),
+        sampler=optuna.samplers.TPESampler(seed=42, n_startup_trials=N_STARTUP_TRIALS),
         pruner=optuna.pruners.HyperbandPruner(
             min_resource=10,
             max_resource=max_epochs,
@@ -309,7 +321,40 @@ def tune(
     
     print("Best score (EMA of PR-AUC):", study.best_value)
     print("Best params:")
-    for param, value in study.best_params.items():
+    for param, value in study.best_trial.user_attrs["params"].items():
         print(f"{param}: {value}")
 
     return study
+
+
+def with_actual_values(study: Study) -> Study:
+    """
+    Returns an in-memory copy of the study (only for visualization) with the actual values of the
+    hyperparameters sampled through their exponent: log2_{name} = k -> {name} = 2^k.
+    They are set as categorical, so that the axes of the figures only show the possible values.
+
+    Parameters
+    ----------
+    study: Study
+        The Optuna study (it is not modified)
+
+    Returns
+    -------
+    Study
+        Copy of the study with the actual values
+    """
+    actual = optuna.create_study(study_name=study.study_name, direction=study.direction)
+    for trial in study.get_trials(deepcopy=True):
+        params, distributions = {}, {}
+        for name, value in trial.params.items():
+            dist = trial.distributions[name]
+            if name.startswith("log2_"):
+                name, value = name.removeprefix("log2_"), 2 ** value
+                dist = optuna.distributions.CategoricalDistribution(
+                    [2 ** k for k in range(dist.low, dist.high + 1)]
+                )
+            params[name], distributions[name] = value, dist
+        trial.params, trial.distributions = params, distributions
+        actual.add_trial(trial)
+
+    return actual

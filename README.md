@@ -143,6 +143,17 @@ EILO-BioAcoustics-Analysis/
 ---
 
 ## 📝 Changelog
+- **v3.1.0**
+    - Larger hyperparameter search space of the 2D-CNN (`classification/src/tuning/tune.py`):
+        - `depth`: up to 7 convolutional blocks (before, 5), the maximum for a 224 × 224 input.
+        - `base_filters`: new value 64.
+        - `max_filters` (new): maximum number of filters of a convolutional block, `{256, 512, 1024}`.
+        - `batch_size`: `{16, 32, 64, 128}` (before, fixed to 32).
+        - Powers of 2 sampled through their exponent (`log2_<name>`) instead of as categorical values. The actual values of each trial are stored in its user attribute `params`.
+        - 150 trials (before, 5), the first 15 random (`N_STARTUP_TRIALS`, 10%).
+        - New `with_actual_values()`: copy of the study with the actual values instead of the exponents, used by the figures of `classification/hyperparameter_tuning.py` and `classification/training.ipynb`.
+    - `classification/src/models/cnn2d.py`: new `max_filters` argument (default 1024), which limits the doubling of the filters at every block. `train_cv()` reads it from `params`.
+
 - **v3.0.7**
     - Representation test: Prepared linear frequency; linear amplitude; custom colormap.
 

@@ -68,7 +68,7 @@ class CNNClassifierBase(nn.Module):
         Number of convolutional blocks
     base_filters: int
         Number of filters in the initial convolutional block.
-        The number of filters doubles at every convolutional block.
+        The number of filters doubles at every convolutional block, up to max_filters.
     alpha_leaky_relu: float
         Slope of negative values in LeakyReLU
     embedding_dim: int
@@ -83,6 +83,8 @@ class CNNClassifierBase(nn.Module):
         Number of input channels
     out_features: int
         Number of logits returned by the last linear layer
+    max_filters: int, optional
+        Maximum number of filters of a convolutional block (default = 1024)
     """
     def __init__(
         self,
@@ -95,13 +97,14 @@ class CNNClassifierBase(nn.Module):
         dropout_fc: float,
         in_channels: int,
         out_features: int,
+        max_filters: int = 1024,
     ):
         super().__init__()
 
         if depth < 1:
             raise ValueError(f"depth must be >= 1, got {depth}")
 
-        filters = [base_filters * (2 ** i) for i in range(depth)]
+        filters = [min(base_filters * (2 ** i), max_filters) for i in range(depth)]
 
         ## Convolutional blocks
 
@@ -167,7 +170,7 @@ class CNNClassifier_MultiClass(CNNClassifierBase):
         Number of convolutional blocks
     base_filters: int
         Number of filters in the initial convolutional block.
-        The number of filters doubles at every convolutional block.
+        The number of filters doubles at every convolutional block, up to max_filters.
     alpha_leaky_relu: float
         Slope of negative values in LeakyReLU
     embedding_dim: int
@@ -182,6 +185,8 @@ class CNNClassifier_MultiClass(CNNClassifierBase):
         Number of input channels (default = 1)
     num_classes: int, optional
         Number of output classes (default = 7)
+    max_filters: int, optional
+        Maximum number of filters of a convolutional block (default = 1024)
     """
     def __init__(
         self,
@@ -194,6 +199,7 @@ class CNNClassifier_MultiClass(CNNClassifierBase):
         dropout_fc: float,
         in_channels: int = 1,
         num_classes: int = 7,
+        max_filters: int = 1024,
     ):
         if num_classes < 2:
             raise ValueError(
@@ -210,6 +216,7 @@ class CNNClassifier_MultiClass(CNNClassifierBase):
             dropout_fc,
             in_channels=in_channels,
             out_features=num_classes,
+            max_filters=max_filters,
         )
 
     @torch.no_grad()
@@ -246,7 +253,7 @@ class CNNClassifier_Binary(CNNClassifierBase):
         Number of convolutional blocks
     base_filters: int
         Number of filters in the initial convolutional block.
-        The number of filters doubles at every convolutional block.
+        The number of filters doubles at every convolutional block, up to max_filters.
     alpha_leaky_relu: float
         Slope of negative values in LeakyReLU
     embedding_dim: int
@@ -259,6 +266,8 @@ class CNNClassifier_Binary(CNNClassifierBase):
         Dropout value for fully connected layers
     in_channels: int, optional
         Number of input channels (default = 1)
+    max_filters: int, optional
+        Maximum number of filters of a convolutional block (default = 1024)
     """
     def __init__(
         self,
@@ -270,6 +279,7 @@ class CNNClassifier_Binary(CNNClassifierBase):
         dropout_cnn: float,
         dropout_fc: float,
         in_channels: int = 1,
+        max_filters: int = 1024,
     ):
         super().__init__(
             depth,
@@ -281,6 +291,7 @@ class CNNClassifier_Binary(CNNClassifierBase):
             dropout_fc,
             in_channels=in_channels,
             out_features=1,
+            max_filters=max_filters,
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
@@ -339,6 +350,7 @@ def build(
     dropout_fc: float,
     in_channels: int = 1,
     num_classes: int = 7,
+    max_filters: int = 1024,
 ) -> CNNClassifier_MultiClass | CNNClassifier_Binary:
     """
     Given the parameters of the classifier, returns the instance model:
@@ -350,7 +362,7 @@ def build(
         Number of convolutional blocks
     base_filters: int
         Number of filters in the initial convolutional block.
-        The number of filters doubles at every convolutional block.
+        The number of filters doubles at every convolutional block, up to max_filters.
     alpha_leaky_relu: float
         Slope of negative values in LeakyReLU
     embedding_dim: int
@@ -366,6 +378,8 @@ def build(
     num_classes: int, optional
         Number of output classes (default = 7): 1 or 2 builds the binary classifier,
         >= 3 builds the multiclass classifier
+    max_filters: int, optional
+        Maximum number of filters of a convolutional block (default = 1024)
 
     Returns
     -------
@@ -381,6 +395,7 @@ def build(
         dropout_cnn=dropout_cnn,
         dropout_fc=dropout_fc,
         in_channels=in_channels,
+        max_filters=max_filters,
     )
 
     if is_binary(num_classes):

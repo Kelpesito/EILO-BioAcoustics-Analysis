@@ -148,7 +148,7 @@ The classification task (`-c`) selects the labels and the model:
 
 | Constant | Value | Role |
 |:---------|:------|:-----|
-| `N_TRIALS` | `5` | Number of trials of the study (`tune()` defaults to 100) |
+| `N_TRIALS` | `150` | Number of trials of the study (same default in `tune()`). The first 15 are random (`N_STARTUP_TRIALS` in `tune.py`, 10%) and the rest are guided by the TPE sampler |
 | `DF_CONFIG` | `id` / `label` / `fold` | Columns of `splits.csv` with the image name, the label and the fold (the label column is replaced by the one of the task) |
 | `TASKS` | `multiclass` / `binary` | Label dictionary, label column and suffix of the study name of each task |
 
@@ -204,18 +204,18 @@ The three entry points that tie these modules together:
 |:---------|:------|:--------------|:-------|
 | `fit()` | 1 CV fold | Trains one model with a `ReduceLROnPlateau` LR schedule and early stopping, both driven by the [monitored score](#-monitored-score--ema-of-validation-macro-pr-auc) (EMA of validation macro PR-AUC; early-stopping patience 15); logs loss, balanced accuracy, macro/weighted F1, MCC, macro PR-AUC and per-class F1/support every epoch, to the console and to [TensorBoard](#-tensorboard-logs) (through the `SummaryWriter` passed by the caller) | `(history, final_metrics)` |
 | `train_cv()` | 5 CV folds | Repeats `fit()` over every fold defined in `splits.csv` | Per-fold weights + `cv_results.csv` / `cv_history.csv` under `classification/{models,results}/cv/<model_name>/` |
-| `tune()` | 1 fold (default) | Wraps `fit()` in an [Optuna](https://optuna.org/) study (`objective()`) that searches model hyperparameters (depth, filters, embedding/hidden size, dropout, LeakyReLU slope) and training hyperparameters (initial LR, weight decay, focal gamma; batch size fixed to 32, optimizer to AdamW and loss to focal loss), using a TPE sampler (seed 42) and a Hyperband pruner (`min_resource=10`, `max_resource=max_epochs`, 120 by default, `reduction_factor=3`), maximizing the best [monitored score](#-monitored-score--ema-of-validation-macro-pr-auc) reached during training (also reported to the pruner every epoch) | `Study` (+ SQLite storage under `classification/results/optuna/<study_name>/` when `save=True`). Run from the command line with [`hyperparameter_tuning.py`](#2️⃣-tune-the-hyperparameters--hyperparameter_tuningpy) |
+| `tune()` | 1 fold (default) | Wraps `fit()` in an [Optuna](https://optuna.org/) study (`objective()`) that searches model hyperparameters (depth, initial and maximum filters, embedding/hidden size, dropout, LeakyReLU slope) and training hyperparameters (batch size, initial LR, weight decay, focal gamma; optimizer fixed to AdamW and loss to focal loss), using a TPE sampler (seed 42, first 15 trials random) and a Hyperband pruner (`min_resource=10`, `max_resource=max_epochs`, 120 by default, `reduction_factor=3`), maximizing the best [monitored score](#-monitored-score--ema-of-validation-macro-pr-auc) reached during training (also reported to the pruner every epoch) | `Study` (+ SQLite storage under `classification/results/optuna/<study_name>/` when `save=True`). Run from the command line with [`hyperparameter_tuning.py`](#2️⃣-tune-the-hyperparameters--hyperparameter_tuningpy) |
 
 ### 🧱 CNN architecture — `cnn2d.py`
 
-`CNNClassifier_MultiClass` and `CNNClassifier_Binary` share the same plain encoder → embedding → classifier stack (`CNNClassifierBase`), and only differ in the output layer. `depth` controls how many `ConvBlock`s are chained, and the filter count doubles at every block starting from `base_filters`:
+`CNNClassifier_MultiClass` and `CNNClassifier_Binary` share the same plain encoder → embedding → classifier stack (`CNNClassifierBase`), and only differ in the output layer. `depth` controls how many `ConvBlock`s are chained, and the filter count doubles at every block starting from `base_filters`, up to `max_filters` (1024 by default). Each block halves the input, so a 224 × 224 image allows at most 7 blocks (224 → 112 → 56 → 28 → 14 → 7 → 3 → 1):
 
 ```
 Input  (in_channels × 224 × 224)
    │
    ▼
 ┌───────────────────────────────────────┐
-│ ConvBlock × depth                     │   filters: base_filters, ×2, ×4, … (per block)
+│ ConvBlock × depth                     │   filters: base_filters, ×2, ×4, … (per block, up to max_filters)
 │   Conv2D 3×3 → BatchNorm → LeakyReLU  │
 │   → Dropout2d                         │   (repeated twice per block)
 │   Conv2D 3×3 → BatchNorm → LeakyReLU  │
@@ -309,12 +309,15 @@ The best model state kept by early stopping is the one with the highest smoothed
 
 `objective()` samples the following hyperparameters for every Optuna trial and returns the best **EMA of validation macro PR-AUC** reached during training (the value the study maximizes; see [monitored score](#-monitored-score--ema-of-validation-macro-pr-auc)):
 
+The powers of 2 (`base_filters`, `max_filters`, `embedding_dim`, `hidden_dim` and `batch_size`) are sampled through their exponent (`2 ** trial.suggest_int("log2_<name>", …)`), so that the sampler takes their order into account. Therefore, `study.best_params` shows the exponents (`log2_<name>`). The figures of `hyperparameter_tuning.py` and `training.ipynb` show the actual values: `with_actual_values()` makes an in-memory copy of the study with the exponents converted to powers of 2. The actual values of the best trial, in the format expected by `train_cv()`, are in `study.best_trial.user_attrs["params"]`.
+
 **Model hyperparameters**
 
 | Hyperparameter | Search space | Notes |
 |:----------------|:--------------|:------|
-| `depth` | `[2, 5]` (int) | Number of `ConvBlock`s |
-| `base_filters` | `{8, 16, 32}` | Filters in the first `ConvBlock`; doubles every block |
+| `depth` | `[2, 7]` (int) | Number of `ConvBlock`s (7 is the maximum for a 224 × 224 input) |
+| `base_filters` | `{8, 16, 32, 64}` | Filters in the first `ConvBlock`; doubles every block, up to `max_filters` |
+| `max_filters` | `{256, 512, 1024}` | Maximum number of filters of a `ConvBlock`; no effect if `base_filters · 2^(depth − 1)` does not exceed it |
 | `alpha_leaky_relu` | `[0.001, 0.3]` (log) | LeakyReLU negative slope |
 | `embedding_dim` | `{32, 64, 128, 256, 512, 1024}` | Size of the pooled feature embedding |
 | `hidden_dim` | `{32, 64, 128, 256, 512, 1024}` | Size of the classifier's hidden layer |
@@ -325,7 +328,7 @@ The best model state kept by early stopping is the one with the highest smoothed
 
 | Hyperparameter | Search space | Notes |
 |:----------------|:--------------|:------|
-| `batch_size` | `32` (fixed) | Not tuned |
+| `batch_size` | `{16, 32, 64, 128}` | Batch size of the training and evaluation dataloaders |
 | `lr_max` | `[5e-5, 1e-3]` (log) | Initial learning rate passed to the optimizer |
 | `weight_decay` | `[5e-5, 5e-2]` (log) | Decoupled weight decay (AdamW) |
 | `optimizer_name` | `adamw` (fixed) | Not tuned; `build_optimizer.py` still supports `adam` / `sgd` |
@@ -510,7 +513,7 @@ Interactive counterpart to [`get_splits.py`](#1️⃣-build-patient-level-data-s
 
 ### [training.ipynb](training.ipynb) — Hyperparameter tuning and cross-validation *(work in progress)*
 
-Drives the [training and hyperparameter tuning](#️-training-and-hyperparameter-tuning) infrastructure in `src/`: loads `splits/splits.csv`, then runs an Optuna study via `tune()` over a chosen input representation (e.g. `STFT` spectrograms). `TASK` selects the classification task as `-c` does in the script: `"multiclass"` (`FILTERED_IDX`, `label`, study `STFT`) or `"binary"` (`BINARY_IDX`, `category`, study `STFT_binary`); `num_classes` and the study name follow from it. The hyperparameter-tuning part now has its script counterpart, [`hyperparameter_tuning.py`](#2️⃣-tune-the-hyperparameters--hyperparameter_tuningpy) (step 2), following the same pattern as `get_splits.py`/`data_splits.ipynb`. The notebook is **not yet finished** — the cross-validation (`train_cv()`) stage it is meant to host has not been tested end-to-end and has no script yet.
+Drives the [training and hyperparameter tuning](#️-training-and-hyperparameter-tuning) infrastructure in `src/`: loads `splits/splits.csv`, then runs an Optuna study via `tune()` over a chosen input representation (e.g. `STFT` spectrograms). `TASK` selects the classification task as `-c` does in the script: `"multiclass"` (`FILTERED_IDX`, `label`, study `STFT`) or `"binary"` (`BINARY_IDX`, `category`, study `STFT_binary`); `num_classes` and the study name follow from it. The figures and the list of trials show the actual values of the hyperparameters (see [`with_actual_values()`](#️-hyperparameter-search-space--tunepy)). The hyperparameter-tuning part now has its script counterpart, [`hyperparameter_tuning.py`](#2️⃣-tune-the-hyperparameters--hyperparameter_tuningpy) (step 2), following the same pattern as `get_splits.py`/`data_splits.ipynb`. The notebook is **not yet finished** — the cross-validation (`train_cv()`) stage it is meant to host has not been tested end-to-end and has no script yet.
 
 ---
 

@@ -724,6 +724,7 @@ def train_cv(
             dropout_fc=params["dropout_fc"],
             in_channels=in_channels,
             num_classes=num_classes,
+            max_filters=params["max_filters"],
         ).to(device)
         
         # Train the model
