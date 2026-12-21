@@ -1,14 +1,19 @@
 """
 paths.py
 
-Paths of the results of the classification models. All the results of a model are in its own folder:
+Paths of the classification models and their results.
+
+Final models:
+
+classification/models/{model}_ensemble.pt
+
+Results, with one folder per model:
 
 classification/results/{model}/
     optuna/                       Hyperparameter tuning: {model}.db and figures/
     tensorboard/optuna/trial_{n}  TensorBoard logs of the hyperparameter tuning
     tensorboard/cv/fold_{k}       TensorBoard logs of the Cross-Validation
     cv/                           Cross-Validation: .csv files and figures/
-    models/                       Final model: {model}_ensemble.pt
     models/cv/                    Model of each fold: {model}_fold_{k}.pt
 
 The Optuna study has the same name as the model (e.g., "STFT" or "STFT_binary").
@@ -21,6 +26,7 @@ from pathlib import Path
 
 CLASSIFICATION_PATH = Path("classification")
 RESULTS_PATH = CLASSIFICATION_PATH / "results"
+MODELS_PATH = CLASSIFICATION_PATH / "models"
 
 
 def get_optuna_path(model_name: str) -> Path:
@@ -62,4 +68,4 @@ def get_ensemble_path(model_name: str) -> Path:
     """
     File (.pt) of the final model: ensemble of the models of the folds
     """
-    return RESULTS_PATH / model_name / "models" / f"{model_name}_ensemble.pt"
+    return MODELS_PATH / f"{model_name}_ensemble.pt"

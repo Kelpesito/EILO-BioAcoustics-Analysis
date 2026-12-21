@@ -143,6 +143,10 @@ EILO-BioAcoustics-Analysis/
 ---
 
 ## 📝 Changelog
+- **v3.1.4**
+    - `classification/train_classifier.py`: the final model (ensemble) is saved in `classification/models/<model>_ensemble.pt` (before, `classification/results/<model>/models/`). The models of the folds stay in `classification/results/<model>/models/cv/`.
+    - The Optuna studies (`.db`) and the figures of `classification/results/` are now tracked by git.
+
 - **v3.1.3**
     - New script `classification/train_classifier.py` (step 3 of the classification pipeline): cross-validation with the best hyperparameters of the tuning, optimization of the decision thresholds of each fold, final model (ensemble) and figures. Option `--skip-cv` to reuse the models already trained.
         - `classification/src/training/thresholds.py`: thresholds with the highest F1 of `Adventitious` (binary) or macro F1 (multiclass).

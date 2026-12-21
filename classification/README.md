@@ -39,7 +39,7 @@ The pipeline is currently **a work in progress**. The train/val/test split, the 
 
 ## 📂 Repository layout
 
-When you clone the repository, the `classification/` folder ships with the split-generation script/notebook, the hyperparameter-tuning script, the `training.ipynb` notebook, and the full `src/` package (model, data, training and tuning code) — but no generated splits, results, or trained models. After running the steps below, see [📁 Final folder layout](#-final-folder-layout) for what ends up in this directory.
+When you clone the repository, the `classification/` folder ships with the split-generation script/notebook, the hyperparameter-tuning script, the `training.ipynb` notebook, and the full `src/` package (model, data, training and tuning code) — together with the Optuna studies and the figures of the models already trained, but no metrics (`.csv`), TensorBoard logs or trained models. After running the steps below, see [📁 Final folder layout](#-final-folder-layout) for what ends up in this directory.
 
 ```
 classification/
@@ -50,6 +50,10 @@ classification/
 ├── save_study_figures.py        ← figures of a stored study of step 2 (without training)
 ├── train_classifier.py          ← step 3
 ├── training.ipynb               ← hyperparameter tuning + cross-validation (work in progress)
+├── results/
+│   └── <model>/                 ← e.g. STFT_binary
+│       ├── optuna/              ← Optuna study (<model>.db) + figures/ (step 2)
+│       └── cv/figures/          ← cross-validation figures (step 3)
 └── src/                         ← model definitions, data pipeline, training & tuning logic
     ├── data/
     │   ├── class_to_idx.py      ← label ↔ index dictionaries (multiclass / hierarchical)
@@ -108,7 +112,7 @@ The ablation stages below are not yet implemented. Each one will take the output
 |:----:|:-------|:------|:-------|
 | **1** | `get_splits.py` | `fragments_metadata_filtered.csv` | `splits/splits.csv` |
 | **2** | `hyperparameter_tuning.py` | `splits/splits.csv`, `dataset/dataset/spectrogram/*.tiff` | `results/<model>/tensorboard/optuna/`, `results/<model>/optuna/` (with `-s`) |
-| **3** | `train_classifier.py` | `splits/splits.csv`, `dataset/dataset/spectrogram/*.tiff`, `results/<model>/optuna/<model>.db` | `results/<model>/cv/`, `results/<model>/models/`, `results/<model>/tensorboard/cv/` |
+| **3** | `train_classifier.py` | `splits/splits.csv`, `dataset/dataset/spectrogram/*.tiff`, `results/<model>/optuna/<model>.db` | `models/<model>_ensemble.pt`, `results/<model>/cv/`, `results/<model>/models/cv/`, `results/<model>/tensorboard/cv/` |
 | **?** | *(planned)* | — | — |
 
 Only the data-split, hyperparameter-tuning and training steps are implemented. The remaining stages of the pipeline are still being defined — see [🧪 Ablation study](#-ablation-study--selection-of-model-architecture) for the current design sketch.
@@ -243,9 +247,10 @@ classification/results/<model>/
 │   └── figures/
 │       └── {learning_curves, pr_curves, thresholds,
 │            confusion_matrices, metrics}.{png, svg, html}
-└── models/
-    ├── <model>_ensemble.pt         # final model
-    └── cv/<model>_fold_<k>.pt      # model of each fold, with its optimized thresholds
+└── models/cv/<model>_fold_<k>.pt   # model of each fold, with its optimized thresholds
+
+classification/models/
+└── <model>_ensemble.pt             # final model
 ```
 
 **Run:**
@@ -259,7 +264,7 @@ python classification/train_classifier.py -t STFT -c binary --skip-cv   # thresh
 ```python
 from src.utils.checkpoint import load_model
 
-model, checkpoint = load_model("classification/results/STFT_binary/models/STFT_binary_ensemble.pt")
+model, checkpoint = load_model("classification/models/STFT_binary_ensemble.pt")
 predictions = model.predict(images)  # with the thresholds stored in the model
 ```
 
@@ -595,6 +600,8 @@ After running the three steps, the relevant outputs are (compare with [📂 Repo
 classification/
 ├── splits/                 ← step 1 (get_splits.py / data_splits.ipynb)
 │   └── splits.csv                 # id, name (patient), label, category, fold ∈ {-1, 1…5}
+├── models/                 ← step 3 (train_classifier.py)
+│   └── <model>_ensemble.pt        # final model
 └── results/
     └── <model>/            # e.g. STFT, STFT_binary
         ├── optuna/                    ← step 2 (hyperparameter_tuning.py -s)
@@ -607,7 +614,6 @@ classification/
         │   ├── cv_thresholds.csv      # optimized thresholds, and metrics before and after
         │   └── figures/               # cross-validation figures (.png, .svg, .html)
         ├── models/                    ← step 3 (train_classifier.py)
-        │   ├── <model>_ensemble.pt    # final model
         │   └── cv/
         │       └── <model>_fold_{1..5}.pt   # model of each fold
         └── tensorboard/               # TensorBoard event files (always written)
@@ -617,7 +623,7 @@ classification/
                 └── fold_<k>/          ← step 3: one run per CV fold
 ```
 
-`splits.csv` is fold `-1` for the held-out test set and `1`–`5` for the train/val cross-validation folds (see [step 1](#1️⃣-build-patient-level-data-splits--get_splitspy)). All the results of a model are in its own folder, `results/<model>/`, named after its Optuna study: the RTF type (e.g. `STFT`), with a `_binary` suffix for the binary task (e.g. `STFT_binary`). The paths are defined in `src/utils/paths.py`. The content of `results/` is not versioned.
+`splits.csv` is fold `-1` for the held-out test set and `1`–`5` for the train/val cross-validation folds (see [step 1](#1️⃣-build-patient-level-data-splits--get_splitspy)). All the results of a model are in its own folder, `results/<model>/`, named after its Optuna study: the RTF type (e.g. `STFT`), with a `_binary` suffix for the binary task (e.g. `STFT_binary`). The paths are defined in `src/utils/paths.py`. Only the Optuna studies (`.db`) and the figures of `results/` are versioned; the rest and `models/` are not.
 
 ---
 

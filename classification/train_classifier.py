@@ -35,10 +35,11 @@ Generates:
         cv_thresholds.csv: optimized thresholds of each fold, and metrics before and after
         figures/{figure}.{png, svg, html}: learning_curves, pr_curves, thresholds,
             confusion_matrices and metrics
-    classification/results/{model}/models/
-        cv/{model}_fold_{k}.pt: model of each fold, with its optimized thresholds
-        {model}_ensemble.pt: final model
-        (to load them: `load_model` in src/utils/checkpoint.py)
+    classification/results/{model}/models/cv/{model}_fold_{k}.pt
+        Model of each fold, with its optimized thresholds
+    classification/models/{model}_ensemble.pt
+        Final model
+    (to load the models: `load_model` in src/utils/checkpoint.py)
 
 Execution:
     python classification/train_classifier.py -t <type> [-c <classification>] [--skip-cv]
@@ -245,6 +246,7 @@ def save_ensemble(model_name: str, folds: list[int]) -> None:
     ensemble = CNNEnsemble(list(models))
 
     path = get_ensemble_path(model_name)
+    path.parent.mkdir(parents=True, exist_ok=True)
     save_model(ensemble, path, checkpoints[0]["config"], checkpoints[0]["class_to_idx"])
 
     print(f"Ensemble thresholds (mean of the folds): {[round(t, 4) for t in ensemble.thresholds.tolist()]}")

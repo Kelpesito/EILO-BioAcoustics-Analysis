@@ -23,8 +23,14 @@ dataset/full_dataset/
 dataset/good_quality/
 dataset/poor_quality/
 
-classification/results/
 classification/models/
+
+# Results of the classification models: only the Optuna studies and the figures are versioned
+classification/results/**
+!classification/results/**/
+!classification/results/*/optuna/*.db
+!classification/results/*/optuna/figures/*
+!classification/results/*/cv/figures/*
 
 ICBHI/dataset/
 
