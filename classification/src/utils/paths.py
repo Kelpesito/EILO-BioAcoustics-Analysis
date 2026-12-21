@@ -1,0 +1,65 @@
+"""
+paths.py
+
+Paths of the results of the classification models. All the results of a model are in its own folder:
+
+classification/results/{model}/
+    optuna/                       Hyperparameter tuning: {model}.db and figures/
+    tensorboard/optuna/trial_{n}  TensorBoard logs of the hyperparameter tuning
+    tensorboard/cv/fold_{k}       TensorBoard logs of the Cross-Validation
+    cv/                           Cross-Validation: .csv files and figures/
+    models/                       Final model: {model}_ensemble.pt
+    models/cv/                    Model of each fold: {model}_fold_{k}.pt
+
+The Optuna study has the same name as the model (e.g., "STFT" or "STFT_binary").
+The paths are relative to the root of the project.
+"""
+
+
+from pathlib import Path
+
+
+CLASSIFICATION_PATH = Path("classification")
+RESULTS_PATH = CLASSIFICATION_PATH / "results"
+
+
+def get_optuna_path(model_name: str) -> Path:
+    """
+    Folder of the hyperparameter tuning of a model
+    """
+    return RESULTS_PATH / model_name / "optuna"
+
+
+def get_study_path(model_name: str) -> Path:
+    """
+    Database (.db) with the Optuna study of a model
+    """
+    return get_optuna_path(model_name) / f"{model_name}.db"
+
+
+def get_tensorboard_path(model_name: str, stage: str) -> Path:
+    """
+    Folder of the TensorBoard logs of a model in a stage: "optuna" or "cv"
+    """
+    return RESULTS_PATH / model_name / "tensorboard" / stage
+
+
+def get_cv_path(model_name: str) -> Path:
+    """
+    Folder of the Cross-Validation results of a model
+    """
+    return RESULTS_PATH / model_name / "cv"
+
+
+def get_fold_model_path(model_name: str, fold: int) -> Path:
+    """
+    File (.pt) of the model trained in a Cross-Validation fold
+    """
+    return RESULTS_PATH / model_name / "models" / "cv" / f"{model_name}_fold_{fold}.pt"
+
+
+def get_ensemble_path(model_name: str) -> Path:
+    """
+    File (.pt) of the final model: ensemble of the models of the folds
+    """
+    return RESULTS_PATH / model_name / "models" / f"{model_name}_ensemble.pt"

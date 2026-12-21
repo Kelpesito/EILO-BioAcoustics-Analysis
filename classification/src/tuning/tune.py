@@ -5,8 +5,6 @@ Module for hyperparameter tuning
 """
 
 
-from pathlib import Path
-
 import pandas as pd
 import torch
 from torch.utils.tensorboard import SummaryWriter
@@ -16,6 +14,7 @@ from optuna.trial import Trial
 
 from src.models.cnn2d import build
 from src.training.train import MAX_EPOCHS, fit
+from src.utils.paths import get_optuna_path, get_study_path, get_tensorboard_path
 from src.utils.seed import set_seed
 
 
@@ -30,27 +29,18 @@ PRUNER_MIN_RESOURCE = 20  # First epoch with pruning (early stopping can still s
 PRUNER_MAX_RESOURCE = 30  # Only sets the number of brackets (1 if < 40), it does not limit the epochs
 PRUNER_REDUCTION_FACTOR = 2  # Keep the best 1/2 of the trials at each cut
 
-CLASSIFICATION_PATH = Path("classification")
-RESULTS_PATH = CLASSIFICATION_PATH / "results"
-RESULTS_OPTUNA_PATH = RESULTS_PATH / "optuna"
-TENSORBOARD_OPTUNA_PATH = RESULTS_PATH / "tensorboard" / "optuna"
-
 
 def create_folder_structure(study_name: str) -> None:
     """
-    Create the following folders:
-    - classification/results
-    - classification/results/optuna
-    - classification/results/{study_name}
+    Create the following folder:
+    - classification/results/{study_name}/optuna
 
     Parameters
     ----------
     study_name: str
         Study names
     """
-    RESULTS_PATH.mkdir(exist_ok=True)
-    RESULTS_OPTUNA_PATH.mkdir(exist_ok=True)
-    (RESULTS_OPTUNA_PATH / study_name).mkdir(exist_ok=True)
+    get_optuna_path(study_name).mkdir(parents=True, exist_ok=True)
 
 
 def log_hparams(writer: SummaryWriter, params: dict, score: float, state: str) -> None:
@@ -100,7 +90,7 @@ def objective(
            and pruning in `fit`)
 
     The training curves and the hyperparameters of the trial (also if pruned) are logged to
-    TensorBoard in classification/results/tensorboard/optuna/{study_name}/trial_{number}.
+    TensorBoard in classification/results/{study_name}/tensorboard/optuna/trial_{number}.
 
     The powers of 2 ({...} below) are sampled through their exponent, as `log2_{name}`. The actual
     values of all the hyperparameters are stored in the user attribute "params" of the trial.
@@ -216,7 +206,7 @@ def objective(
     ).to(device)
 
     # Train the model
-    log_dir = TENSORBOARD_OPTUNA_PATH / trial.study.study_name / f"trial_{trial.number}"
+    log_dir = get_tensorboard_path(trial.study.study_name, "optuna") / f"trial_{trial.number}"
     with SummaryWriter(log_dir=log_dir) as writer:
         try:
             _, final_metrics = fit(
@@ -303,7 +293,7 @@ def tune(
             max_resource=PRUNER_MAX_RESOURCE,
             reduction_factor=PRUNER_REDUCTION_FACTOR,
         ),
-        storage=f"sqlite:///{RESULTS_OPTUNA_PATH / study_name / study_name}.db" if save else None,
+        storage=f"sqlite:///{get_study_path(study_name)}" if save else None,
         load_if_exists=True,
     )
     

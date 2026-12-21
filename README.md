@@ -143,6 +143,16 @@ EILO-BioAcoustics-Analysis/
 ---
 
 ## 📝 Changelog
+- **v3.1.3**
+    - New script `classification/train_classifier.py` (step 3 of the classification pipeline): cross-validation with the best hyperparameters of the tuning, optimization of the decision thresholds of each fold, final model (ensemble) and figures. Option `--skip-cv` to reuse the models already trained.
+        - `classification/src/training/thresholds.py`: thresholds with the highest F1 of `Adventitious` (binary) or macro F1 (multiclass).
+        - `classification/src/models/ensemble.py`: `CNNEnsemble`, mean of the probabilities and of the thresholds of the models of the folds.
+        - `classification/src/utils/checkpoint.py`: `save_model()` / `load_model()`. The `.pt` files also contain the architecture and the labels.
+        - `classification/src/utils/cv_figures.py`: figures of the cross-validation.
+    - `classification/src/models/cnn2d.py`: the decision thresholds are stored in the model and used by `predict()`.
+    - `train_cv()` saves the models and the metrics at the end of each fold.
+    - New structure of `classification/results/`: one folder per model, with all its results (`<model>/{optuna, tensorboard, cv, models}`). Before, `{optuna, cv}/<model>`, `tensorboard/{optuna, cv}/<model>` and `classification/models/cv/<model>`. The paths are defined in `classification/src/utils/paths.py`.
+
 - **v3.1.2**
     - New script `classification/save_study_figures.py`: saves the Optuna figures of a stored hyperparameter tuning study, without training any trial.
     - Figures of the hyperparameter tuning (`classification/hyperparameter_tuning.py`):

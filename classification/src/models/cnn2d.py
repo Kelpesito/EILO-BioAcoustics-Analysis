@@ -5,6 +5,8 @@ Module to build 2D-CNN classifiers (multiclass and binary).
 """
 
 
+from collections.abc import Sequence
+
 import torch
 import torch.nn as nn
 
@@ -157,6 +159,25 @@ class CNNClassifierBase(nn.Module):
         logits = self.classifier(features)
         return logits
 
+    def set_thresholds(self, thresholds: Sequence[float]) -> None:
+        """
+        Sets the decision thresholds used by `predict` (stored in the state_dict of the model)
+
+        Parameters
+        ----------
+        thresholds: Sequence[float]
+            Decision thresholds: one per class (multiclass) or only the one of the positive class
+            (binary)
+        """
+        thresholds = torch.as_tensor(
+            thresholds, dtype=self.thresholds.dtype, device=self.thresholds.device
+        )
+        if thresholds.shape != self.thresholds.shape:
+            raise ValueError(
+                f"Expected {self.thresholds.numel()} threshold(s), got {tuple(thresholds.shape)}"
+            )
+        self.thresholds.copy_(thresholds)
+
 
 class CNNClassifier_MultiClass(CNNClassifierBase):
     """
@@ -218,6 +239,8 @@ class CNNClassifier_MultiClass(CNNClassifierBase):
             out_features=num_classes,
             max_filters=max_filters,
         )
+        # Decision thresholds (default: equal for every class, i.e. argmax of the probabilities)
+        self.register_buffer("thresholds", torch.full((num_classes,), 1 / num_classes))
 
     @torch.no_grad()
     def predict_proba(self, x: torch.Tensor) -> torch.Tensor:
@@ -233,11 +256,12 @@ class CNNClassifier_MultiClass(CNNClassifierBase):
     def predict(self, x: torch.Tensor) -> torch.Tensor:
         """
         Performs a forward pass through the classifier and returns the predicted class,
-        of shape (batch,).
+        of shape (batch,): the one with the highest probability / threshold ratio (with the default
+        thresholds, the most probable class).
         The model must be set in eval mode by the caller.
         """
-        logits = self.forward(x)
-        return torch.argmax(logits, dim=1)
+        proba = self.predict_proba(x)
+        return torch.argmax(proba / self.thresholds, dim=1)
 
 
 class CNNClassifier_Binary(CNNClassifierBase):
@@ -293,6 +317,8 @@ class CNNClassifier_Binary(CNNClassifierBase):
             out_features=1,
             max_filters=max_filters,
         )
+        # Decision threshold of the positive class
+        self.register_buffer("thresholds", torch.full((1,), 0.5))
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
@@ -312,14 +338,15 @@ class CNNClassifier_Binary(CNNClassifierBase):
         return torch.sigmoid(logits)
 
     @torch.no_grad()
-    def predict(self, x: torch.Tensor, threshold: float = 0.5) -> torch.Tensor:
+    def predict(self, x: torch.Tensor, threshold: float | None = None) -> torch.Tensor:
         """
         Performs a forward pass through the classifier and returns the predicted class,
         of shape (batch,): 1 if the probability of the positive class is >= threshold, else 0.
+        If threshold is None, the one stored in the model is used (0.5 by default).
         The model must be set in eval mode by the caller.
         """
         proba = self.predict_proba(x)
-        return (proba >= threshold).long()
+        return (proba >= (self.thresholds if threshold is None else threshold)).long()
 
 
 def is_binary(num_classes: int) -> bool:

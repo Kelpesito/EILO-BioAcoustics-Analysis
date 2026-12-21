@@ -21,12 +21,12 @@ Requires:
     dataset/dataset/{RTF}/{x}.tiff
 
 Generates:
-    classification/results/tensorboard/optuna/{study}/trial_{n}
+    classification/results/{study}/tensorboard/optuna/trial_{n}
         TensorBoard logs of each trial (training curves and hyperparameters)
     If --save:
-        classification/results/optuna/{study}/{study}.db
+        classification/results/{study}/optuna/{study}.db
             Optuna study (if it already exists, the study is resumed)
-        classification/results/optuna/{study}/figures/{figure}.{png, svg, html}
+        classification/results/{study}/optuna/figures/{figure}.{png, svg, html}
             Optuna figures: optimization_history, param_importances, intermediate_values,
             parallel_coordinate and slice
 
@@ -51,6 +51,7 @@ import plotly.graph_objects as go
 
 from src.data.class_to_idx import BINARY_IDX, FILTERED_IDX
 from src.tuning.tune import tune, with_actual_values
+from src.utils.paths import CLASSIFICATION_PATH, get_optuna_path
 
 
 # Config
@@ -73,7 +74,6 @@ TASKS = {
 RTFS = ["STFT"]
 
 # Paths
-CLASSIFICATION_PATH = Path("classification")
 SPLITS_PATH = CLASSIFICATION_PATH / "splits" / "splits.csv"
 
 DATASET_PATH = Path("dataset")
@@ -83,10 +83,6 @@ SPECTROGRAMS_PATH = DATASET_DATASET_PATH / "spectrogram"
 PATHS = {
     "STFT": SPECTROGRAMS_PATH
 }
-
-
-RESULTS_PATH = CLASSIFICATION_PATH / "results"
-RESULTS_OPTUNA_PATH = RESULTS_PATH / "optuna"
 
 
 def print_save_warning(file: str, error: Exception) -> None:
@@ -173,7 +169,7 @@ def save_figures(study: optuna.study.Study, study_name: str) -> None:
         Name of the study (e.g., "STFT" or "STFT_binary"), the folder where the figures are saved
     """
 
-    FIGURES_PATH = RESULTS_OPTUNA_PATH / study_name / "figures"
+    FIGURES_PATH = get_optuna_path(study_name) / "figures"
 
     study_actual = with_actual_values(study)
     # Fixed seed: same importances in every figure and execution

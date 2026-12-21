@@ -7,11 +7,11 @@ be generated at the end of the tuning (e.g. Chrome, required by kaleido, was not
 The study is only read, not modified.
 
 Requires:
-    classification/results/optuna/{study}/{study}.db
+    classification/results/{study}/optuna/{study}.db
     Google Chrome (.png and .svg figures). To install it: plotly_get_chrome
 
 Generates:
-    classification/results/optuna/{study}/figures/{figure}.{png, svg, html}
+    classification/results/{study}/optuna/figures/{figure}.{png, svg, html}
         Optuna figures: optimization_history, param_importances, intermediate_values,
         parallel_coordinate and slice
 
@@ -30,7 +30,8 @@ from collections import Counter
 
 import optuna
 
-from hyperparameter_tuning import RESULTS_OPTUNA_PATH, RTFS, TASKS, save_figures
+from hyperparameter_tuning import RTFS, TASKS, save_figures
+from src.utils.paths import get_optuna_path, get_study_path
 
 
 def load_study(study_name: str) -> optuna.study.Study:
@@ -47,7 +48,7 @@ def load_study(study_name: str) -> optuna.study.Study:
     optuna.study.Study
         The stored study
     """
-    db_path = RESULTS_OPTUNA_PATH / study_name / f"{study_name}.db"
+    db_path = get_study_path(study_name)
     # SQLite would create an empty database if the file did not exist
     if not db_path.is_file():
         raise FileNotFoundError(f"Study not found: {db_path} (run it from the project root)")
@@ -77,7 +78,7 @@ def save_study_figures(rtf_type: str, task: str) -> None:
         print(f"{param}: {value}")
 
     save_figures(study, study_name)
-    print(f"Figures folder: {RESULTS_OPTUNA_PATH / study_name / 'figures'}")
+    print(f"Figures folder: {get_optuna_path(study_name) / 'figures'}")
 
 
 def main():

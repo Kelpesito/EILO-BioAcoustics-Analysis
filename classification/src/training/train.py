@@ -5,8 +5,6 @@ Module with the utilities to perform a training of a model or a cross-validation
 """
 
 
-from pathlib import Path
-
 import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score, f1_score, balanced_accuracy_score, matthews_corrcoef, precision_recall_fscore_support
@@ -24,6 +22,8 @@ from src.models.cnn2d import build, is_binary
 from src.utils.build_loss import build_loss_function
 from src.utils.build_optimizer import build_optimizer
 from src.utils.build_scheduler import build_scheduler
+from src.utils.checkpoint import save_model
+from src.utils.paths import get_cv_path, get_fold_model_path, get_tensorboard_path
 from src.utils.seed import set_seed
 
 from .callbacks.early_stopping import EarlyStopping
@@ -48,36 +48,20 @@ REDUCELR_FACTOR = 0.25
 REDUCELR_PATIENCE = 5
 REDUCELR_COOLDOWN = 2
 
-CLASSIFICATION_PATH = Path("classification")
-RESULTS_PATH = CLASSIFICATION_PATH / "results"
-RESULTS_CV_PATH = RESULTS_PATH / "cv"
-TENSORBOARD_CV_PATH = RESULTS_PATH / "tensorboard" / "cv"
-MODELS_PATH = CLASSIFICATION_PATH / "models"
-MODELS_CV_PATH = MODELS_PATH / "cv"
-
 
 def create_folder_structure(model_name: str) -> None:
     """
     Creates the following folders:
-    - classification/results
-    - classification/results/cv
-    - classification/results/cv/{model_name}
-    - classification/models
-    - classification/models/cv
-    - classification/models/cv/{model_name}
+    - classification/results/{model_name}/cv
+    - classification/results/{model_name}/models/cv
 
     Parameter
     ---------
     model_name: str
         Model name
     """
-    RESULTS_PATH.mkdir(exist_ok=True)
-    RESULTS_CV_PATH.mkdir(exist_ok=True)
-    (RESULTS_CV_PATH / model_name).mkdir(exist_ok=True)
-    
-    MODELS_PATH.mkdir(exist_ok=True)
-    MODELS_CV_PATH.mkdir(exist_ok=True)
-    (MODELS_CV_PATH / model_name).mkdir(exist_ok=True)
+    get_cv_path(model_name).mkdir(parents=True, exist_ok=True)
+    get_fold_model_path(model_name, fold=1).parent.mkdir(parents=True, exist_ok=True)
 
 
 def train_one_epoch(
@@ -658,7 +642,10 @@ def train_cv(
     Performs an n-fold Cross-Validation of the model.
 
     The training of each fold is logged to TensorBoard in
-    classification/results/tensorboard/cv/{model_name}/fold_{fold}.
+    classification/results/{model_name}/tensorboard/cv/fold_{fold}.
+
+    If `save`, the model of each fold and the results of the folds already trained are saved at the
+    end of each fold (existing files with the same model name are overwritten).
 
     Parameters
     ----------
@@ -706,6 +693,20 @@ def train_cv(
         
     fold_results = []
     fold_history = []
+    # Arguments to build the model (saved with its weights)
+    config = {
+        "depth": params["depth"],
+        "base_filters": params["base_filters"],
+        "alpha_leaky_relu": params["alpha_leaky_relu"],
+        "embedding_dim": params["embedding_dim"],
+        "hidden_dim": params["hidden_dim"],
+        "dropout_cnn": params["dropout_cnn"],
+        "dropout_fc": params["dropout_fc"],
+        "in_channels": in_channels,
+        "num_classes": num_classes,
+        "max_filters": params["max_filters"],
+    }
+
     # Cross-validation loop
     for fold in (cv_bar := tqdm(range(1, n_folds + 1), desc="CV", unit="fold")):
 
@@ -714,21 +715,10 @@ def train_cv(
         tqdm.write("=" * 60)
         
         # Build the model
-        model = build(
-            depth=params["depth"],
-            base_filters=params["base_filters"],
-            alpha_leaky_relu=params["alpha_leaky_relu"],
-            embedding_dim=params["embedding_dim"],
-            hidden_dim=params["hidden_dim"],
-            dropout_cnn=params["dropout_cnn"],
-            dropout_fc=params["dropout_fc"],
-            in_channels=in_channels,
-            num_classes=num_classes,
-            max_filters=params["max_filters"],
-        ).to(device)
+        model = build(**config).to(device)
         
         # Train the model
-        with SummaryWriter(log_dir=TENSORBOARD_CV_PATH / model_name / f"fold_{fold}") as writer:
+        with SummaryWriter(log_dir=get_tensorboard_path(model_name, "cv") / f"fold_{fold}") as writer:
             history, final_metrics = fit(
                 model=model,
                 df=df,
@@ -752,20 +742,15 @@ def train_cv(
             best_epoch=final_metrics["best_epoch"],
         )
 
-        # Save model
-        if save:
-            torch.save(
-                model.state_dict(),
-                f"{MODELS_CV_PATH}/{model_name}/{model_name}_fold_{fold}.pt"
-            )
-            
-    # One row per fold (final metrics) / one row per (fold, epoch) (history)
-    results_df = pd.DataFrame(fold_results)
-    history_df = pd.DataFrame(fold_history)
+        # One row per fold (final metrics) / one row per (fold, epoch) (history)
+        results_df = pd.DataFrame(fold_results)
+        history_df = pd.DataFrame(fold_history)
 
-    if save:
-        results_df.to_csv(f"{RESULTS_CV_PATH}/{model_name}/cv_results.csv", index=False)
-        history_df.to_csv(f"{RESULTS_CV_PATH}/{model_name}/cv_history.csv", index=False)
+        # Save model and results (at every fold, so that they are not lost if a later one fails)
+        if save:
+            save_model(model, get_fold_model_path(model_name, fold), config, class_to_idx)
+            results_df.to_csv(get_cv_path(model_name) / "cv_results.csv", index=False)
+            history_df.to_csv(get_cv_path(model_name) / "cv_history.csv", index=False)
 
     summary_df = results_df.drop(columns="fold").agg(["mean", "std"]).T
     print("\nFINAL CV RESULTS")

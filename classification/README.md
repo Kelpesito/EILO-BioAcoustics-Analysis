@@ -2,7 +2,7 @@
 
 This folder contains the **classification pipeline** for the **EILO-BioAcoustics-Analysis** project. It takes the fragment-level audio and time–frequency representations prepared by the [📊 Dataset pipeline](../dataset/README.md) and trains models to classify pediatric respiratory sounds.
 
-The pipeline is currently **a work in progress**. The train/val/test split and the hyperparameter tuning of the baseline 2D-CNN are in place; the ablation study and the hierarchical-classification experiments are planned but not yet implemented (see [📋 Status](#-status) for a per-stage checklist).
+The pipeline is currently **a work in progress**. The train/val/test split, the hyperparameter tuning and the training (cross-validation and ensemble) of the baseline 2D-CNN are in place; the ablation study and the hierarchical-classification experiments are planned but not yet implemented (see [📋 Status](#-status) for a per-stage checklist).
 
 ---
 
@@ -14,11 +14,14 @@ The pipeline is currently **a work in progress**. The train/val/test split and t
 - [1️⃣ Build patient-level data splits — get_splits.py](#1️⃣-build-patient-level-data-splits--get_splitspy)
 - [2️⃣ Tune the hyperparameters — hyperparameter_tuning.py](#2️⃣-tune-the-hyperparameters--hyperparameter_tuningpy)
     - [🖼️ Save the figures of a stored study](#️-save-the-figures-of-a-stored-study--save_study_figurespy)
+- [3️⃣ Train the classifier — train_classifier.py](#3️⃣-train-the-classifier--train_classifierpy)
 - [🏋️ Training and hyperparameter tuning](#️-training-and-hyperparameter-tuning)
     - [🧱 CNN architecture](#-cnn-architecture--cnn2dpy)
     - [📈 Monitored score](#-monitored-score--ema-of-validation-macro-pr-auc)
     - [📉 Learning rate scheduler](#-learning-rate-scheduler--build_schedulerpy)
     - [🎛️ Hyperparameter search space](#️-hyperparameter-search-space--tunepy)
+    - [🎚️ Decision thresholds](#️-decision-thresholds--thresholdspy)
+    - [🤝 Final model](#-final-model--ensemblepy)
     - [📊 TensorBoard logs](#-tensorboard-logs)
 - [🧪 Ablation study — Selection of model architecture](#-ablation-study--selection-of-model-architecture)
     - [🎨 Select 2D representations (stage 1)](#-select-2d-representations-stage-1)
@@ -45,6 +48,7 @@ classification/
 ├── data_splits.ipynb            ← interactive version of step 1
 ├── hyperparameter_tuning.py     ← step 2
 ├── save_study_figures.py        ← figures of a stored study of step 2 (without training)
+├── train_classifier.py          ← step 3
 ├── training.ipynb               ← hyperparameter tuning + cross-validation (work in progress)
 └── src/                         ← model definitions, data pipeline, training & tuning logic
     ├── data/
@@ -53,20 +57,25 @@ classification/
     │   ├── dataloaders.py       ← train/val DataLoaders + inverse-frequency class weights
     │   └── transforms.py        ← SpecAugment-style augmentations (circular shift, time/freq mask, noise)
     ├── models/
-    │   └── cnn2d.py             ← configurable 2D-CNN classifier (CNNClassifier_MultiClass / CNNClassifier_Binary)
+    │   ├── cnn2d.py             ← configurable 2D-CNN classifier (CNNClassifier_MultiClass / CNNClassifier_Binary)
+    │   └── ensemble.py          ← ensemble of the models of the CV folds (CNNEnsemble)
     ├── training/
     │   ├── train.py             ← train/eval loop; single-fold fit() and 5-fold train_cv()
     │   ├── callbacks/
     │   │   ├── early_stopping.py ← early stopping on the monitored score
     │   │   ├── ema.py            ← exponential moving average of the monitored metric
     │   │   └── lwu_ca.py          ← linear warmup + cosine annealing LR schedule (alternative, not used by default)
-    │   └── losses.py            ← FocalLoss / BinaryFocalLoss
+    │   ├── losses.py            ← FocalLoss / BinaryFocalLoss
+    │   └── thresholds.py        ← optimization of the decision thresholds
     ├── tuning/
     │   └── tune.py              ← Optuna hyperparameter search (model + training params)
     └── utils/
         ├── build_loss.py        ← loss factory (cross-entropy / focal, multiclass / binary)
         ├── build_optimizer.py   ← optimizer factory (Adam / AdamW / SGD)
         ├── build_scheduler.py   ← LR scheduler factory (default: ReduceLROnPlateau; lwu_ca available as alternative)
+        ├── checkpoint.py        ← save / load trained models (individual or ensemble)
+        ├── cv_figures.py        ← figures of the cross-validation and the thresholds
+        ├── paths.py             ← paths of the results of each model
         └── seed.py              ← reproducibility seeding
 ```
 
@@ -84,6 +93,9 @@ python classification/get_splits.py
 
 # 2. Tune the hyperparameters of the 2D-CNN (-s saves the Optuna study and its figures)
 python classification/hyperparameter_tuning.py -t STFT -s
+
+# 3. Train the 2D-CNN with the best hyperparameters (cross-validation, thresholds and ensemble)
+python classification/train_classifier.py -t STFT
 ```
 
 The ablation stages below are not yet implemented. Each one will take the output of the previous one plus `fragments_metadata.csv` and is designed to be runnable independently for ablation purposes.
@@ -95,10 +107,11 @@ The ablation stages below are not yet implemented. Each one will take the output
 | Step | Script | Input | Output |
 |:----:|:-------|:------|:-------|
 | **1** | `get_splits.py` | `fragments_metadata_filtered.csv` | `splits/splits.csv` |
-| **2** | `hyperparameter_tuning.py` | `splits/splits.csv`, `dataset/dataset/spectrogram/*.tiff` | `results/tensorboard/optuna/`, `results/optuna/` (with `-s`) |
+| **2** | `hyperparameter_tuning.py` | `splits/splits.csv`, `dataset/dataset/spectrogram/*.tiff` | `results/<model>/tensorboard/optuna/`, `results/<model>/optuna/` (with `-s`) |
+| **3** | `train_classifier.py` | `splits/splits.csv`, `dataset/dataset/spectrogram/*.tiff`, `results/<model>/optuna/<model>.db` | `results/<model>/cv/`, `results/<model>/models/`, `results/<model>/tensorboard/cv/` |
 | **?** | *(planned)* | — | — |
 
-Only the data-split and hyperparameter-tuning steps are implemented. The remaining stages of the pipeline are still being defined — see [🧪 Ablation study](#-ablation-study--selection-of-model-architecture) for the current design sketch.
+Only the data-split, hyperparameter-tuning and training steps are implemented. The remaining stages of the pipeline are still being defined — see [🧪 Ablation study](#-ablation-study--selection-of-model-architecture) for the current design sketch.
 
 ---
 
@@ -160,10 +173,10 @@ The classification task (`-c`) selects the labels and the model:
 
 **Generates:**
 ```
-classification/results/
-├── tensorboard/optuna/<study>/trial_<n>/  # always: curves + hyperparameters of each trial
-└── optuna/<study>/                        # only with -s
-    ├── <study>.db                         # Optuna study (SQLite)
+classification/results/<study>/
+├── tensorboard/optuna/trial_<n>/   # always: curves + hyperparameters of each trial
+└── optuna/                         # only with -s
+    ├── <study>.db                  # Optuna study (SQLite)
     └── figures/
         └── {optimization_history, param_importances, intermediate_values,
              parallel_coordinate, slice}.{png, svg, html}
@@ -173,7 +186,7 @@ The parallel-coordinate and slice plots only show the 5 most important hyperpara
 
 The `.png`/`.svg` exports use `kaleido`, which requires Google Chrome (to install it: `plotly_get_chrome`); the `.html` files are the interactive versions and do not need it. If a file cannot be saved, a `WARNING` is printed and the remaining ones are still saved.
 
-The weights of the models are not saved.
+The weights of the models are not saved: the final model is trained in [step 3](#3️⃣-train-the-classifier--train_classifierpy).
 
 **Run:**
 ```bash
@@ -182,21 +195,77 @@ python classification/hyperparameter_tuning.py -t STFT -s              # + study
 python classification/hyperparameter_tuning.py -t STFT -c binary -s    # binary task (Normal vs. Adventitious)
 ```
 
-> With `-s`, if `<study>.db` already exists the study is **resumed**: the new trials are added to the stored ones. To start from scratch, delete `results/optuna/<study>/` and the matching `results/tensorboard/optuna/<study>/` folder. The two tasks use different studies, so a binary run never resumes a multiclass study.
+> With `-s`, if `<study>.db` already exists the study is **resumed**: the new trials are added to the stored ones. To start from scratch, delete `results/<study>/optuna/` and `results/<study>/tensorboard/optuna/`. The two tasks use different studies, so a binary run never resumes a multiclass study.
 
 ### 🖼️ Save the figures of a stored study — `save_study_figures.py`
 
 Generates only the figures of a study already saved with `-s`, without training any trial (e.g. if Chrome was not installed when the tuning finished). It also prints the number of trials, the best score and the best hyperparameters. The study is only read, not modified.
 
-**Requires:** `classification/results/optuna/<study>/<study>.db`.
+**Requires:** `classification/results/<study>/optuna/<study>.db`.
 
-**Generates:** `classification/results/optuna/<study>/figures/` (existing figures are overwritten).
+**Generates:** `classification/results/<study>/optuna/figures/` (existing figures are overwritten).
 
 **Run** (same `-t` and `-c` as in the tuning):
 ```bash
 python classification/save_study_figures.py -t STFT             # multiclass study
 python classification/save_study_figures.py -t STFT -c binary   # binary study
 ```
+
+---
+
+## 3️⃣ Train the classifier — `train_classifier.py`
+
+Trains the 2D-CNN with the best hyperparameters of step 2 and builds the final model:
+
+1. Loads the hyperparameters of the best trial of the Optuna study.
+2. Runs the 5-fold cross-validation with `train_cv()`: one model per fold. The models and the metrics are saved at the end of each fold.
+3. Optimizes the [decision thresholds](#️-decision-thresholds--thresholdspy) of each model on its validation fold, prints them and overwrites the model with them.
+4. Saves the final model: the [ensemble](#-final-model--ensemblepy) of the 5 models.
+5. Saves the figures.
+
+| Argument | Description |
+|:---------|:------------|
+| `-t`, `--type` | RTF used as input of the model (required), as in step 2 |
+| `-c`, `--classification` | Classification task: `multiclass` (default) or `binary` |
+| `--skip-cv` | Do not train: repeat points 3 to 5 with the models of the folds already saved |
+
+**Requires:** `classification/splits/splits.csv` (step 1), `classification/results/<model>/optuna/<model>.db` (step 2 with `-s`) and `dataset/dataset/spectrogram/{id}.tiff`.
+
+**Generates** (`<model>` is the name of the study, e.g. `STFT_binary`):
+```
+classification/results/<model>/
+├── tensorboard/cv/fold_<k>/        # curves of each fold
+├── cv/
+│   ├── cv_history.csv              # metrics of each epoch of each fold
+│   ├── cv_results.csv              # final metrics of each fold (default thresholds)
+│   ├── cv_predictions.csv          # validation probabilities and predictions of each fragment
+│   ├── cv_thresholds.csv           # optimized thresholds, and metrics before and after
+│   └── figures/
+│       └── {learning_curves, pr_curves, thresholds,
+│            confusion_matrices, metrics}.{png, svg, html}
+└── models/
+    ├── <model>_ensemble.pt         # final model
+    └── cv/<model>_fold_<k>.pt      # model of each fold, with its optimized thresholds
+```
+
+**Run:**
+```bash
+python classification/train_classifier.py -t STFT                       # multiclass
+python classification/train_classifier.py -t STFT -c binary             # binary task
+python classification/train_classifier.py -t STFT -c binary --skip-cv   # thresholds, ensemble and figures only
+```
+
+**Load a saved model** (from a script in `classification/`; same function for the folds and the ensemble):
+```python
+from src.utils.checkpoint import load_model
+
+model, checkpoint = load_model("classification/results/STFT_binary/models/STFT_binary_ensemble.pt")
+predictions = model.predict(images)  # with the thresholds stored in the model
+```
+
+> - Existing results of the same model are **overwritten** (except the TensorBoard logs, which are added to the old ones).
+> - The metrics with the optimized thresholds are **optimistic**: the thresholds are fitted to the same fold where they are evaluated. Those of fold 1 are also optimistic because the hyperparameters were selected on it.
+> - The test set (fold `-1`) is not used, so the ensemble is **not evaluated** yet: each train/val fragment was used to train 4 of its 5 models.
 
 ---
 
@@ -211,13 +280,18 @@ The `src/` package implements the model, data pipeline, and training/tuning logi
 | `data` | `dataloaders.py` | Builds train/val `DataLoader`'s for a given CV fold, plus a train-evaluation `DataLoader` (training set without augmentation, used for the per-epoch training metrics); normalization is now done **per image** inside `transforms.py` rather than from a precomputed training-fold mean/std. The [class imbalance](../dataset/README.md#-results-1) is handled in the loss through inverse-frequency class weights (unnormalized; `FocalLoss` divides by the sum of the weights in each batch) rather than by oversampling (`WeightedRandomSampler` is kept commented out). `cache=True` (default) uses `CachedImageDataset` |
 | `data` | `transforms.py` | Deterministic transforms (`ToTensor` + `Resize` + per-image `Normalize`) and SpecAugment-style augmentation for the training set only: random **circular** temporal shift, time/frequency masking, Gaussian noise |
 | `models` | `cnn2d.py` | `CNNClassifier_MultiClass` / `CNNClassifier_Binary` — configurable 2D-CNN baseline (stacked `Conv→BatchNorm→LeakyReLU→Dropout` blocks, global-average-pooled embedding, MLP head), with one logit per class or a single logit; serves as the "Baseline" architecture in [stage 4](#️-modify-the-cnn-stage-4) |
+| `models` | `ensemble.py` | `CNNEnsemble` — [final model](#-final-model--ensemblepy): ensemble of the models of the CV folds |
 | `training` | `train.py` | Shared train/eval loop — `fit()` (single fold) and `train_cv()` (5-fold CV); see below |
 | `training` | `callbacks/early_stopping.py` | Early stopping on the [monitored score](#-monitored-score--ema-of-validation-macro-pr-auc) |
 | `training` | `callbacks/ema.py` | `EMA` — exponential moving average used to smooth the monitored metric across epochs |
 | `training` | `callbacks/lwu_ca.py` | Linear warmup + cosine annealing LR schedule (alternative scheduler, not used by default — see [scheduler section](#-learning-rate-scheduler--build_schedulerpy)) |
 | `training` | `losses.py` | `FocalLoss` (multiclass) and `BinaryFocalLoss` (single logit), for the class-imbalanced label distribution. Both weight each sample by its class weight and divide by the sum of the weights; `BinaryFocalLoss` gives the same value as `FocalLoss` on the 2-class logits `(0, z)` |
+| `training` | `thresholds.py` | Optimization of the [decision thresholds](#️-decision-thresholds--thresholdspy), and the metrics that depend on them |
 | `tuning` | `tune.py` | Optuna hyperparameter search (`tune()`); see below |
 | `utils` | `build_loss.py` / `build_optimizer.py` / `build_scheduler.py` | Factories building the loss (CE / focal; binary versions with `binary=True`), optimizer (Adam / AdamW / SGD), and LR scheduler (`ReduceLROnPlateau` by default, or `lwu_ca`) from a plain hyperparameter dict |
+| `utils` | `checkpoint.py` | `save_model()` / `load_model()`: each `.pt` contains the architecture (`config`), the labels (`class_to_idx`), the weights and the thresholds, so the model is rebuilt from the file alone |
+| `utils` | `cv_figures.py` | Figures of `train_classifier.py` |
+| `utils` | `paths.py` | Paths of the results of each model (`classification/results/<model>/…`), shared by all the scripts |
 | `utils` | `seed.py` | Fixes all random seeds for reproducibility |
 
 The three entry points that tie these modules together:
@@ -225,8 +299,8 @@ The three entry points that tie these modules together:
 | Function | Scope | What it does | Output |
 |:---------|:------|:--------------|:-------|
 | `fit()` | 1 CV fold | Trains one model with a `ReduceLROnPlateau` LR schedule and early stopping, both driven by the [monitored score](#-monitored-score--ema-of-validation-macro-pr-auc) (EMA of validation macro PR-AUC; early-stopping patience 15); logs loss, balanced accuracy, macro/weighted F1, MCC, macro PR-AUC and per-class F1/support every epoch, to the console and to [TensorBoard](#-tensorboard-logs) (through the `SummaryWriter` passed by the caller) | `(history, final_metrics)` |
-| `train_cv()` | 5 CV folds | Repeats `fit()` over every fold defined in `splits.csv` | Per-fold weights + `cv_results.csv` / `cv_history.csv` under `classification/{models,results}/cv/<model_name>/` |
-| `tune()` | 1 fold (default) | Wraps `fit()` in an [Optuna](https://optuna.org/) study (`objective()`) that searches model hyperparameters (depth, initial and maximum filters, embedding/hidden size, dropout, LeakyReLU slope) and training hyperparameters (batch size, initial LR, weight decay, focal gamma; optimizer fixed to AdamW and loss to focal loss), using a TPE sampler (seed 42, first 15 trials random) and a Hyperband pruner (`min_resource=20`, `max_resource=30`, `reduction_factor=2`: a single bracket, which keeps approximately the best half of the trials at epochs 20, 40, 80 and 160, so no trial is pruned before epoch 20; `max_resource` only sets the number of brackets, not the maximum number of epochs), maximizing the best [monitored score](#-monitored-score--ema-of-validation-macro-pr-auc) reached during training (also reported to the pruner every epoch) | `Study` (+ SQLite storage under `classification/results/optuna/<study_name>/` when `save=True`). Run from the command line with [`hyperparameter_tuning.py`](#2️⃣-tune-the-hyperparameters--hyperparameter_tuningpy) |
+| `train_cv()` | 5 CV folds | Repeats `fit()` over every fold defined in `splits.csv` | `(results_df, history_df)` (+ with `save=True`, saved at the end of each fold: models in `classification/results/<model_name>/models/cv/`, and `cv_results.csv` / `cv_history.csv` in `classification/results/<model_name>/cv/`). Run from the command line with [`train_classifier.py`](#3️⃣-train-the-classifier--train_classifierpy) |
+| `tune()` | 1 fold (default) | Wraps `fit()` in an [Optuna](https://optuna.org/) study (`objective()`) that searches model hyperparameters (depth, initial and maximum filters, embedding/hidden size, dropout, LeakyReLU slope) and training hyperparameters (batch size, initial LR, weight decay, focal gamma; optimizer fixed to AdamW and loss to focal loss), using a TPE sampler (seed 42, first 15 trials random) and a Hyperband pruner (`min_resource=20`, `max_resource=30`, `reduction_factor=2`: a single bracket, which keeps approximately the best half of the trials at epochs 20, 40, 80 and 160, so no trial is pruned before epoch 20; `max_resource` only sets the number of brackets, not the maximum number of epochs), maximizing the best [monitored score](#-monitored-score--ema-of-validation-macro-pr-auc) reached during training (also reported to the pruner every epoch) | `Study` (+ SQLite storage under `classification/results/<study_name>/optuna/` when `save=True`). Run from the command line with [`hyperparameter_tuning.py`](#2️⃣-tune-the-hyperparameters--hyperparameter_tuningpy) |
 
 ### 🧱 CNN architecture — `cnn2d.py`
 
@@ -267,7 +341,7 @@ Linear → logits                            (multiclass: num_classes, 7 by defa
 |:--|:--|:--|
 | `forward()` | Logits, `(batch, num_classes)` | Logit of the positive class (`Adventitious`), `(batch,)` |
 | `predict_proba()` | Softmax, `(batch, num_classes)` | Sigmoid, `(batch,)` |
-| `predict()` | `argmax` | `p ≥ threshold` (0.5 by default) |
+| `predict()` | `argmax` of `p / thresholds` (by default, `argmax` of `p`) | `p ≥ threshold` (by default, the one stored in the model: 0.5 if it has not been optimized) |
 | Loss (`build_loss.py`) | `FocalLoss` / `CrossEntropyLoss` | `BinaryFocalLoss` (`ce` ≡ `gamma = 0`) |
 
 `predict_proba()` and `predict()` run without gradients and do not change the mode of the model: call `model.eval()` first.
@@ -357,14 +431,33 @@ The powers of 2 (`base_filters`, `max_filters`, `embedding_dim`, `hidden_dim` an
 | `loss_name` | `fl` (fixed) | Not tuned; always `FocalLoss` (`BinaryFocalLoss` for the binary task; `build_loss.py` still supports `ce`) |
 | `gamma_focal` | `[0.0, 4.0]` | Always sampled, since the loss is fixed to focal (`gamma = 0` ≡ weighted cross-entropy) |
 
+### 🎚️ Decision thresholds — `thresholds.py`
+
+`optimize_thresholds()` selects the thresholds that maximize the F1 of a set of predictions. They are stored in the model (`thresholds` buffer, saved in its `state_dict`) and used by `predict()`:
+
+| | Multiclass | Binary |
+|:--|:--|:--|
+| Decision rule | Class with the highest `p_c / t_c`, with `Σ t_c = 1` | `Adventitious` if `p ≥ t` |
+| Default thresholds | `1 / C` (equivalent to `argmax`) | `0.5` |
+| Objective | Macro F1 | F1 of `Adventitious` |
+| Search | Coordinate ascent: the best threshold of one class with the rest fixed, until there is no improvement (local optimum, never worse than the default) | All the possible thresholds |
+
+The training metrics (`evaluate()`) always use the default thresholds. The monitored score (PR-AUC) does not depend on them.
+
+### 🤝 Final model — `ensemble.py`
+
+`CNNEnsemble` combines the models of the 5 folds (soft voting): its probability is the **mean of their probabilities**, and its thresholds are the **mean of their thresholds**. In the binary task, this is equivalent to predicting `Adventitious` when the average margin of the models over their own thresholds, `mean(p_k − t_k)`, is not negative.
+
+It has the same interface as the individual models (`forward()`, `predict_proba()` and `predict()`).
+
 ### 📊 TensorBoard logs
 
 Every training run is **always** logged to [TensorBoard](https://www.tensorflow.org/tensorboard) (independently of the `save` flag), one run (sub-folder) per Optuna trial or CV fold:
 
 | Caller | Run folder |
 |:-------|:-----------|
-| `tune()` → `objective()` | `classification/results/tensorboard/optuna/<study_name>/trial_<number>/` |
-| `train_cv()` | `classification/results/tensorboard/cv/<model_name>/fold_<k>/` |
+| `tune()` → `objective()` | `classification/results/<study_name>/tensorboard/optuna/trial_<number>/` |
+| `train_cv()` | `classification/results/<model_name>/tensorboard/cv/fold_<k>/` |
 
 The `SummaryWriter` is created (and closed) by the caller and passed to `fit()`, which writes the following scalars every epoch through `log_epoch()` (step = epoch):
 
@@ -382,7 +475,8 @@ At the end of each Optuna trial, `objective()` also writes its hyperparameters, 
 **Open the dashboard** (from the project root, with the virtual environment activated):
 
 ```bash
-tensorboard --logdir classification/results/tensorboard
+tensorboard --logdir classification/results                                 # all the models
+tensorboard --logdir classification/results/STFT_binary/tensorboard/optuna  # only the tuning of a model
 ```
 
 and browse to http://localhost:6006. It refreshes while training runs. Useful tabs:
@@ -390,7 +484,7 @@ and browse to http://localhost:6006. It refreshes while training runs. Useful ta
 - **SCALARS** — curves of every run overlaid; filter runs with a regex (e.g. `trial_(3|17)`) and set the *Smoothing* slider to 0 to see `pr_auc/val_ema` exactly as computed (the slider is only a display smoothing).
 - **HPARAMS** — one row per trial (table, parallel coordinates and scatter views) to relate hyperparameters to `best_score_ema`. The score is also written as the hparam column `best_score_ema`, because on Windows TensorBoard leaves the metric column empty. All hyperparameters are logged, but TensorBoard only shows the first 5 by default: tick the rest in the *Hyperparameters* list of the left panel.
 
-> Paths are relative to the working directory: `hyperparameter_tuning.py` is run from the project root, so its logs end up under `classification/results/tensorboard/`; when running from `training.ipynb` (cwd = `classification/`), they end up under `classification/classification/results/tensorboard/`, next to the Optuna `.db`. Re-using a `<study_name>`/`<model_name>` after deleting its study or results mixes old and new event files in the same run — delete the matching TensorBoard folder too (or use a new name).
+> Paths are relative to the working directory: `hyperparameter_tuning.py` is run from the project root, so its logs end up under `classification/results/<study_name>/tensorboard/`; when running from `training.ipynb` (cwd = `classification/`), they end up under `classification/classification/results/<study_name>/tensorboard/`, in the same model folder as the Optuna `.db`. Re-using a `<study_name>`/`<model_name>` after deleting its study or results mixes old and new event files in the same run — delete the matching TensorBoard folder too (or use a new name).
 
 ---
 
@@ -495,35 +589,35 @@ The hierarchical formulation leverages the binary `category` field already prese
 
 ## 📁 Final folder layout
 
-After running the data-split and hyperparameter-tuning steps and, optionally, cross-validation, the relevant outputs are (compare with [📂 Repository layout](#-repository-layout) to see what ships with the repo vs. what the pipeline produces):
+After running the three steps, the relevant outputs are (compare with [📂 Repository layout](#-repository-layout) to see what ships with the repo vs. what the pipeline produces):
 
 ```
 classification/
 ├── splits/                 ← step 1 (get_splits.py / data_splits.ipynb)
 │   └── splits.csv                 # id, name (patient), label, category, fold ∈ {-1, 1…5}
-├── results/                ← step 2 (hyperparameter_tuning.py) / cross-validation (src/training/train.py)
-│   ├── cv/
-│   │   └── <model_name>/
-│   │       ├── cv_results.csv     # per-fold final validation metrics
-│   │       └── cv_history.csv     # per-fold, per-epoch metrics
-│   ├── optuna/
-│   │   └── <study_name>/
-│   │       ├── <study_name>.db    # Optuna study storage (when save=True / -s)
-│   │       └── figures/           # Optuna figures (.png, .svg, .html), step 2 with -s
-│   └── tensorboard/               # TensorBoard event files (always written)
-│       ├── optuna/
-│       │   └── <study_name>/
-│       │       └── trial_<n>/     # one run per trial: curves + hyperparameters
-│       └── cv/
-│           └── <model_name>/
-│               └── fold_<k>/      # one run per CV fold
-└── models/
-    └── cv/
-        └── <model_name>/
-            └── <model_name>_fold_{1..5}.pt   # trained weights, one per CV fold
+└── results/
+    └── <model>/            # e.g. STFT, STFT_binary
+        ├── optuna/                    ← step 2 (hyperparameter_tuning.py -s)
+        │   ├── <model>.db             # Optuna study
+        │   └── figures/               # Optuna figures (.png, .svg, .html)
+        ├── cv/                        ← step 3 (train_classifier.py)
+        │   ├── cv_history.csv         # per-fold, per-epoch metrics
+        │   ├── cv_results.csv         # per-fold final validation metrics
+        │   ├── cv_predictions.csv     # validation probabilities and predictions of each fragment
+        │   ├── cv_thresholds.csv      # optimized thresholds, and metrics before and after
+        │   └── figures/               # cross-validation figures (.png, .svg, .html)
+        ├── models/                    ← step 3 (train_classifier.py)
+        │   ├── <model>_ensemble.pt    # final model
+        │   └── cv/
+        │       └── <model>_fold_{1..5}.pt   # model of each fold
+        └── tensorboard/               # TensorBoard event files (always written)
+            ├── optuna/
+            │   └── trial_<n>/         ← step 2: one run per trial, curves + hyperparameters
+            └── cv/
+                └── fold_<k>/          ← step 3: one run per CV fold
 ```
 
-`splits.csv` is fold `-1` for the held-out test set and `1`–`5` for the train/val cross-validation folds (see [step 1](#1️⃣-build-patient-level-data-splits--get_splitspy)). `results/` and `models/` are only created once `train_cv()` or `tune()` is run, and `<model_name>`/`<study_name>` are chosen per experiment (e.g. one per ablation-study configuration); `hyperparameter_tuning.py` uses the RTF type as `<study_name>` (e.g. `STFT`), with a `_binary` suffix for the binary task (e.g. `STFT_binary`).
+`splits.csv` is fold `-1` for the held-out test set and `1`–`5` for the train/val cross-validation folds (see [step 1](#1️⃣-build-patient-level-data-splits--get_splitspy)). All the results of a model are in its own folder, `results/<model>/`, named after its Optuna study: the RTF type (e.g. `STFT`), with a `_binary` suffix for the binary task (e.g. `STFT_binary`). The paths are defined in `src/utils/paths.py`. The content of `results/` is not versioned.
 
 ---
 
@@ -535,7 +629,7 @@ Interactive counterpart to [`get_splits.py`](#1️⃣-build-patient-level-data-s
 
 ### [training.ipynb](training.ipynb) — Hyperparameter tuning and cross-validation *(work in progress)*
 
-Drives the [training and hyperparameter tuning](#️-training-and-hyperparameter-tuning) infrastructure in `src/`: loads `splits/splits.csv`, then runs an Optuna study via `tune()` over a chosen input representation (e.g. `STFT` spectrograms). `TASK` selects the classification task as `-c` does in the script: `"multiclass"` (`FILTERED_IDX`, `label`, study `STFT`) or `"binary"` (`BINARY_IDX`, `category`, study `STFT_binary`); `num_classes` and the study name follow from it. The figures and the list of trials show the actual values of the hyperparameters (see [`with_actual_values()`](#️-hyperparameter-search-space--tunepy)). The hyperparameter-tuning part now has its script counterpart, [`hyperparameter_tuning.py`](#2️⃣-tune-the-hyperparameters--hyperparameter_tuningpy) (step 2), following the same pattern as `get_splits.py`/`data_splits.ipynb`. The notebook is **not yet finished** — the cross-validation (`train_cv()`) stage it is meant to host has not been tested end-to-end and has no script yet.
+Drives the [training and hyperparameter tuning](#️-training-and-hyperparameter-tuning) infrastructure in `src/`: loads `splits/splits.csv`, then runs an Optuna study via `tune()` over a chosen input representation (e.g. `STFT` spectrograms). `TASK` selects the classification task as `-c` does in the script: `"multiclass"` (`FILTERED_IDX`, `label`, study `STFT`) or `"binary"` (`BINARY_IDX`, `category`, study `STFT_binary`); `num_classes` and the study name follow from it. The figures and the list of trials show the actual values of the hyperparameters (see [`with_actual_values()`](#️-hyperparameter-search-space--tunepy)). The hyperparameter-tuning part now has its script counterpart, [`hyperparameter_tuning.py`](#2️⃣-tune-the-hyperparameters--hyperparameter_tuningpy) (step 2), following the same pattern as `get_splits.py`/`data_splits.ipynb`. The notebook is **not yet finished** — it does not include the cross-validation stage, which has its own script, [`train_classifier.py`](#3️⃣-train-the-classifier--train_classifierpy) (step 3).
 
 ---
 
@@ -547,7 +641,9 @@ This folder is a **work in progress**. The checklist below tracks the pipeline s
 
 - [x] **Step 1 — Data splits** (`get_splits.py` + `data_splits.ipynb`)
 - [x] **Step 2 — Hyperparameter tuning** (`hyperparameter_tuning.py`)
-- [ ] **Step 3 — Ablation study**
+- [x] **Step 3 — Training** (`train_classifier.py`): cross-validation, decision thresholds and ensemble
+- [ ] **Step 4 — Evaluation on the test set**
+- [ ] **Step 5 — Ablation study**
 
 **Ablation study — per stage:**
 
