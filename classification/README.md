@@ -13,6 +13,7 @@ The pipeline is currently **a work in progress**. The train/val/test split and t
 - [🔁 Pipeline overview](#-pipeline-overview)
 - [1️⃣ Build patient-level data splits — get_splits.py](#1️⃣-build-patient-level-data-splits--get_splitspy)
 - [2️⃣ Tune the hyperparameters — hyperparameter_tuning.py](#2️⃣-tune-the-hyperparameters--hyperparameter_tuningpy)
+    - [🖼️ Save the figures of a stored study](#️-save-the-figures-of-a-stored-study--save_study_figurespy)
 - [🏋️ Training and hyperparameter tuning](#️-training-and-hyperparameter-tuning)
     - [🧱 CNN architecture](#-cnn-architecture--cnn2dpy)
     - [📈 Monitored score](#-monitored-score--ema-of-validation-macro-pr-auc)
@@ -43,6 +44,7 @@ classification/
 ├── get_splits.py                ← step 1
 ├── data_splits.ipynb            ← interactive version of step 1
 ├── hyperparameter_tuning.py     ← step 2
+├── save_study_figures.py        ← figures of a stored study of step 2 (without training)
 ├── training.ipynb               ← hyperparameter tuning + cross-validation (work in progress)
 └── src/                         ← model definitions, data pipeline, training & tuning logic
     ├── data/
@@ -151,6 +153,8 @@ The classification task (`-c`) selects the labels and the model:
 | `N_TRIALS` | `150` | Number of trials of the study (same default in `tune()`). The first 15 are random (`N_STARTUP_TRIALS` in `tune.py`, 10%) and the rest are guided by the TPE sampler |
 | `DF_CONFIG` | `id` / `label` / `fold` | Columns of `splits.csv` with the image name, the label and the fold (the label column is replaced by the one of the task) |
 | `TASKS` | `multiclass` / `binary` | Label dictionary, label column and suffix of the study name of each task |
+| `N_TOP_PARAMS` | `5` | Number of hyperparameters in the `parallel_coordinate` and `slice` figures (the most important ones) |
+| `IMPORTANCE_SEED` | `42` | Seed of the hyperparameter importances (fANOVA, based on random forests) |
 
 **Requires:** `classification/splits/splits.csv` (step 1) and `dataset/dataset/spectrogram/{id}.tiff` ([dataset step 6](../dataset/README.md#6️⃣-compute-timefrequency-representations--get_rtfpy)).
 
@@ -165,7 +169,11 @@ classification/results/
              parallel_coordinate, slice}.{png, svg, html}
 ```
 
-The parallel-coordinate and slice plots only show the 5 most important hyperparameters. The `.png`/`.svg` exports use `kaleido`; the `.html` files are the interactive versions.
+The parallel-coordinate and slice plots only show the 5 most important hyperparameters, with the same importances as `param_importances` (fixed seed, so they do not change between executions).
+
+The `.png`/`.svg` exports use `kaleido`, which requires Google Chrome (to install it: `plotly_get_chrome`); the `.html` files are the interactive versions and do not need it. If a file cannot be saved, a `WARNING` is printed and the remaining ones are still saved.
+
+The weights of the models are not saved.
 
 **Run:**
 ```bash
@@ -175,6 +183,20 @@ python classification/hyperparameter_tuning.py -t STFT -c binary -s    # binary 
 ```
 
 > With `-s`, if `<study>.db` already exists the study is **resumed**: the new trials are added to the stored ones. To start from scratch, delete `results/optuna/<study>/` and the matching `results/tensorboard/optuna/<study>/` folder. The two tasks use different studies, so a binary run never resumes a multiclass study.
+
+### 🖼️ Save the figures of a stored study — `save_study_figures.py`
+
+Generates only the figures of a study already saved with `-s`, without training any trial (e.g. if Chrome was not installed when the tuning finished). It also prints the number of trials, the best score and the best hyperparameters. The study is only read, not modified.
+
+**Requires:** `classification/results/optuna/<study>/<study>.db`.
+
+**Generates:** `classification/results/optuna/<study>/figures/` (existing figures are overwritten).
+
+**Run** (same `-t` and `-c` as in the tuning):
+```bash
+python classification/save_study_figures.py -t STFT             # multiclass study
+python classification/save_study_figures.py -t STFT -c binary   # binary study
+```
 
 ---
 

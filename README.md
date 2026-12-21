@@ -88,7 +88,7 @@ The project declares the following direct dependencies in `pyproject.toml`:
 | ----------------- | -------------------------------------------------------------------------------- |
 | `ipywidgets`      | Interactive widgets for Jupyter notebooks (e.g. progress bars, interactive controls). |
 | `jupyter`         | Notebook environment used to run the project's `.ipynb` notebooks.               |
-| `kaleido`         | Static image export engine for `Plotly` figures.                                   |
+| `kaleido`         | Static image export engine for `Plotly` figures (requires Google Chrome).          |
 | `matplotlib`      | Static plotting for exploratory analysis and visualisation notebooks |
 | `nbformat`        | Parsing and validating Jupyter notebook structure (`.ipynb`).                    |
 | `optuna`          | Hyperparameter optimization for the classification pipeline (TPE sampler + Hyperband pruner) and Bayesian search of the parameters of the transient removal filter. |
@@ -143,6 +143,13 @@ EILO-BioAcoustics-Analysis/
 ---
 
 ## 📝 Changelog
+- **v3.1.2**
+    - New script `classification/save_study_figures.py`: saves the Optuna figures of a stored hyperparameter tuning study, without training any trial.
+    - Figures of the hyperparameter tuning (`classification/hyperparameter_tuning.py`):
+        - An error when saving a figure (e.g. Google Chrome, required by `kaleido`, is not installed) no longer stops the script: a warning is printed and the remaining figures are saved.
+        - The file being saved is printed.
+        - Hyperparameter importances with a fixed seed (`IMPORTANCE_SEED = 42`), shared by all the figures. Before, the 5 hyperparameters of `parallel_coordinate` and `slice` could change between executions and differ from the top 5 of `param_importances`.
+
 - **v3.1.1**
     - Hyperparameter tuning (`classification/src/tuning/tune.py`):
         - Hyperband pruner: `min_resource = 20` (before, 10), `max_resource = 30` (before, 120) and `reduction_factor = 2` (before, 3). Less aggressive cuts (epochs 20, 40, 80 and 160), and no trial is pruned before epoch 20.
