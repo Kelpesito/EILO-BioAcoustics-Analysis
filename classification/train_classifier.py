@@ -42,13 +42,15 @@ Generates:
     (to load the models: `load_model` in src/utils/checkpoint.py)
 
 Execution:
-    python classification/train_classifier.py -t <type> [-c <classification>] [--skip-cv]
+    python classification/train_classifier.py -t <type> [-c <classification>] [--skip-cv | --only-figures]
         - type: RTF used as input of the model:
             - STFT
         - classification: classification task (default = multiclass):
             - multiclass
             - binary
         --skip-cv: Do not train; use the models of the folds already saved (steps 3 to 5)
+        --only-figures: Only save the figures (step 5), from the .csv files already saved. Neither
+            the models nor the images are needed
 """
 
 
@@ -149,10 +151,12 @@ def optimize_fold_thresholds(
         class_to_idx: dict[str, int],
         model_name: str,
         folds: list[int],
-    ) -> tuple[pd.DataFrame, pd.DataFrame, dict[int, np.ndarray]]:
+    ) -> None:
     """
     Optimizes the decision thresholds of the model of each fold on its validation set, prints them
-    and overwrites the saved model with the new thresholds.
+    and overwrites the saved model with the new thresholds. Saves cv_predictions.csv (validation
+    probabilities and predictions of every fold) and cv_thresholds.csv (thresholds of each fold, and
+    metrics with the default and the optimized ones).
 
     Parameters
     ----------
@@ -168,23 +172,13 @@ def optimize_fold_thresholds(
         Model name
     folds: list[int]
         Cross-Validation folds
-
-    Returns
-    -------
-    predictions: pd.DataFrame
-        Validation probabilities and predictions of every fold. Saved as cv_predictions.csv
-    thresholds_df: pd.DataFrame
-        Thresholds of each fold, and metrics with the default and the optimized ones. Saved as
-        cv_thresholds.csv
-    thresholds: dict[int, np.ndarray]
-        Optimized thresholds of each fold
     """
     binary = is_binary(len(class_to_idx))
     classes = np.array(sorted(class_to_idx, key=class_to_idx.get))
     prob_classes = classes[1:] if binary else classes
     f1_name = f"F1 ({classes[1]})" if binary else "F1 (macro)"
 
-    predictions, rows, thresholds = [], [], {}
+    predictions, rows = [], []
     for fold in folds:
         path = get_fold_model_path(model_name, fold)
         model, checkpoint = load_model(path, DEVICE)
@@ -193,7 +187,6 @@ def optimize_fold_thresholds(
 
         default = default_thresholds(y_prob)
         optimized = optimize_thresholds(y_true, y_prob)
-        thresholds[fold] = optimized
         metrics_default = compute_metrics(y_true, y_prob, default)
         metrics_optimized = compute_metrics(y_true, y_prob, optimized)
 
@@ -222,12 +215,9 @@ def optimize_fold_thresholds(
             "pred_optimized": classes[apply_thresholds(y_prob, optimized)],
         }))
 
-    predictions = pd.concat(predictions, ignore_index=True)
-    thresholds_df = pd.DataFrame(rows)
-    predictions.to_csv(get_cv_path(model_name) / "cv_predictions.csv", index=False)
-    thresholds_df.to_csv(get_cv_path(model_name) / "cv_thresholds.csv", index=False)
-
-    return predictions, thresholds_df, thresholds
+    results_path = get_cv_path(model_name)
+    pd.concat(predictions, ignore_index=True).to_csv(results_path / "cv_predictions.csv", index=False)
+    pd.DataFrame(rows).to_csv(results_path / "cv_thresholds.csv", index=False)
 
 
 def save_ensemble(model_name: str, folds: list[int]) -> None:
@@ -253,28 +243,31 @@ def save_ensemble(model_name: str, folds: list[int]) -> None:
     print(f"Final model saved in {path}")
 
 
-def save_cv_figures(
-        predictions: pd.DataFrame,
-        thresholds_df: pd.DataFrame,
-        thresholds: dict[int, np.ndarray],
-        class_to_idx: dict[str, int],
-        model_name: str,
-    ) -> None:
+def save_cv_figures(model_name: str, class_to_idx: dict[str, int]) -> None:
     """
     Saves the figures of the Cross-Validation and of the thresholds (see src/utils/cv_figures.py).
+    Only the stored results (.csv files of classification/results/{model}/cv/) are needed: neither
+    the models nor the images are loaded.
 
     Parameters
     ----------
-    predictions, thresholds_df, thresholds
-        Output of `optimize_fold_thresholds`
-    class_to_idx: dict[str, int]
-        Dictionary relating the original label to ordinal encoding label
     model_name: str
         Model name
+    class_to_idx: dict[str, int]
+        Dictionary relating the original label to ordinal encoding label
     """
     results_path = get_cv_path(model_name)
-    history_df = pd.read_csv(results_path / "cv_history.csv")
-    results_df = pd.read_csv(results_path / "cv_results.csv")
+    names = ["cv_history", "cv_results", "cv_predictions", "cv_thresholds"]
+    missing = [f"{name}.csv" for name in names if not (results_path / f"{name}.csv").is_file()]
+    if missing:
+        raise FileNotFoundError(f"Missing in {results_path}: {', '.join(missing)} (run it from the project root)")
+
+    # round_trip: exactly the same probabilities and thresholds that were saved
+    history_df, results_df, predictions, thresholds_df = [
+        pd.read_csv(results_path / f"{name}.csv", float_precision="round_trip") for name in names
+    ]
+    threshold_cols = [col for col in thresholds_df.columns if col.startswith("threshold_")]
+    thresholds = dict(zip(thresholds_df["fold"].tolist(), thresholds_df[threshold_cols].to_numpy()))
     classes = sorted(class_to_idx, key=class_to_idx.get)
 
     figures = {
@@ -286,6 +279,21 @@ def save_cv_figures(
     }
     for name, fig in figures.items():
         save_figure(fig, results_path / "figures", name, scale=3)
+    print(f"Figures folder: {results_path / 'figures'}")
+
+
+def save_classifier_figures(rtf_type: str, task: str) -> None:
+    """
+    Saves only the figures of a model already trained, without training or modifying anything else.
+
+    Parameters
+    ----------
+    rtf_type: str
+        The type of RTF (e.g., "STFT") used as input of the model
+    task: str
+        Classification task: "multiclass" or "binary" (see TASKS)
+    """
+    save_cv_figures(f"{rtf_type}{TASKS[task]['suffix']}", TASKS[task]["class_to_idx"])
 
 
 def train_classifier(rtf_type: str, task: str, skip_cv: bool) -> None:
@@ -330,15 +338,13 @@ def train_classifier(rtf_type: str, task: str, skip_cv: bool) -> None:
         )
 
     print("\nOptimizing thresholds...", flush=True)
-    predictions, thresholds_df, thresholds = optimize_fold_thresholds(
-        df, df_config, origin, class_to_idx, model_name, folds
-    )
+    optimize_fold_thresholds(df, df_config, origin, class_to_idx, model_name, folds)
 
     print("\nBuilding the ensemble...", flush=True)
     save_ensemble(model_name, folds)
 
     print("\nSaving figures...", flush=True)
-    save_cv_figures(predictions, thresholds_df, thresholds, class_to_idx, model_name)
+    save_cv_figures(model_name, class_to_idx)
     print(f"\nResults folder: {RESULTS_PATH / model_name}")
 
 
@@ -347,10 +353,15 @@ def main():
     parser = argparse.ArgumentParser(description="Train the classification model with the best hyperparameters of the tuning")
     parser.add_argument("-t", "--type", required=True, choices=RTFS, help="Type of RTF used as input of the model")
     parser.add_argument("-c", "--classification", required=False, choices=list(TASKS), default="multiclass", help="Classification task (default = multiclass)")
-    parser.add_argument("--skip-cv", required=False, action="store_true", help="Do not train: use the models of the folds already saved")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--skip-cv", action="store_true", help="Do not train: use the models of the folds already saved")
+    mode.add_argument("--only-figures", action="store_true", help="Only save the figures, from the results already saved")
     args = parser.parse_args()
 
-    train_classifier(args.type, args.classification, args.skip_cv)
+    if args.only_figures:
+        save_classifier_figures(args.type, args.classification)
+    else:
+        train_classifier(args.type, args.classification, args.skip_cv)
 
 
 if __name__ == "__main__":

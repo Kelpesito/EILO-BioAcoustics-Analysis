@@ -143,6 +143,11 @@ EILO-BioAcoustics-Analysis/
 ---
 
 ## 📝 Changelog
+- **v3.1.5**
+    - `classification/train_classifier.py`: new option `--only-figures`, which saves only the figures from the results already stored (`.csv` files of `classification/results/<model>/cv/`), without the models or the images.
+    - New script `classification/evaluate_classifier.py` (step 4 of the classification pipeline): evaluation of the final model on the test set, with confidence intervals (bootstrap of the patients). Results in `classification/results/<model>/test/`.
+    - The final models (`classification/models/`) and the `.csv` files of the cross-validation and of the test (`classification/results/<model>/{cv, test}/`) are now tracked by git.
+
 - **v3.1.4**
     - `classification/train_classifier.py`: the final model (ensemble) is saved in `classification/models/<model>_ensemble.pt` (before, `classification/results/<model>/models/`). The models of the folds stay in `classification/results/<model>/models/cv/`.
     - The Optuna studies (`.db`) and the figures of `classification/results/` are now tracked by git.
