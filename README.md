@@ -143,6 +143,9 @@ EILO-BioAcoustics-Analysis/
 ---
 
 ## 📝 Changelog
+- **v3.1.6**
+    - Executed test.
+
 - **v3.1.5**
     - `classification/train_classifier.py`: new option `--only-figures`, which saves only the figures from the results already stored (`.csv` files of `classification/results/<model>/cv/`), without the models or the images.
     - New script `classification/evaluate_classifier.py` (step 4 of the classification pipeline): evaluation of the final model on the test set, with confidence intervals (bootstrap of the patients). Results in `classification/results/<model>/test/`.
