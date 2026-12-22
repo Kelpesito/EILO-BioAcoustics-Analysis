@@ -14,6 +14,8 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from sklearn.metrics import average_precision_score, confusion_matrix, precision_recall_curve
 
+from src.training.summary import TUNING_FOLD
+
 
 # Categorical colors, in fixed order (colorblind-safe between neighbours)
 COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
@@ -281,7 +283,7 @@ def plot_confusion_matrices(predictions: pd.DataFrame, classes: list[str]) -> go
 def plot_metrics(thresholds_df: pd.DataFrame, binary: bool) -> go.Figure:
     """
     Metrics of each fold with the default and the optimized thresholds (small markers: folds; large
-    markers: mean +- std)
+    markers: mean +- std; diamonds: corrected mean, without TUNING_FOLD)
 
     Parameters
     ----------
@@ -313,6 +315,17 @@ def plot_metrics(thresholds_df: pd.DataFrame, binary: bool) -> go.Figure:
             marker={"color": COLORS[i], "size": 12, "line": {"color": "white", "width": 2}},
             hovertemplate="Mean: %{y:.3f}<extra></extra>",
         ))
+        corrected = values[(thresholds_df["fold"] != TUNING_FOLD).to_numpy()]
+        fig.add_trace(go.Scatter(
+            x=x0 - 0.14, y=corrected.mean(axis=0), mode="markers", showlegend=False, legendgroup=name,
+            marker={"color": COLORS[i], "size": 11, "symbol": "diamond", "line": {"color": "white", "width": 1}},
+            hovertemplate="Corrected mean: %{y:.3f}<extra></extra>",
+        ))
+    # Legend of the corrected means
+    fig.add_trace(go.Scatter(
+        x=[None], y=[None], mode="markers", name=f"Corrected mean<br>(without fold {TUNING_FOLD})",
+        marker={"color": MUTED, "size": 11, "symbol": "diamond"},
+    ))
     fig.update_xaxes(tickvals=list(range(len(METRICS))), ticktext=list(METRICS.values()), showgrid=False)
     fig.update_yaxes(title_text="Value")
     note = "precision, recall and F1 of the positive class" if binary else "macro precision, recall and F1"

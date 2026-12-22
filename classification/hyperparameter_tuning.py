@@ -50,6 +50,7 @@ import optuna.visualization as vis
 import plotly.graph_objects as go
 
 from src.data.class_to_idx import BINARY_IDX, FILTERED_IDX
+from src.training.summary import TUNING_FOLD
 from src.tuning.tune import tune, with_actual_values
 from src.utils.paths import CLASSIFICATION_PATH, get_optuna_path
 
@@ -229,7 +230,7 @@ def hyperparameter_tuning(rtf_type: str, task: str, save: bool) -> None:
         origin=origin,
         class_to_idx=class_to_idx,
         study_name=study_name,
-        fold=1,
+        fold=TUNING_FOLD,
         n_trials=N_TRIALS,
         in_channels=1,
         num_classes=len(class_to_idx),

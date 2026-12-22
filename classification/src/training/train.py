@@ -28,6 +28,7 @@ from src.utils.seed import set_seed
 
 from .callbacks.early_stopping import EarlyStopping
 from .callbacks.ema import EMA
+from .summary import summarize_folds
 
 
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -752,9 +753,8 @@ def train_cv(
             results_df.to_csv(get_cv_path(model_name) / "cv_results.csv", index=False)
             history_df.to_csv(get_cv_path(model_name) / "cv_history.csv", index=False)
 
-    summary_df = results_df.drop(columns="fold").agg(["mean", "std"]).T
-    print("\nFINAL CV RESULTS")
-    print(summary_df.to_string())
+    print("\nFINAL CV RESULTS (corrected: without the fold of the hyperparameter tuning)")
+    print(summarize_folds(results_df).to_string())
     print()
 
     return results_df, history_df

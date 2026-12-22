@@ -13,78 +13,93 @@ from src.models.cnn2d import CNNClassifier_Binary, CNNClassifier_MultiClass, bui
 
 class CNNEnsemble(nn.Module):
     """
-    Ensemble of classifiers of the same task (soft voting):
-        - Probability: mean of the probabilities of the models
-        - Decision thresholds: mean of the thresholds of the models
+    Ensemble of classifiers of the same task. Each model gives a score to each class, its distance
+    to the decision threshold in the logit domain, divided by the temperature of the model:
+        - Binary: s_k = (z_k - logit(t_k)) / T_k
+        - Multiclass: s_kc = (log(p_kc) - log(t_kc)) / T_k
 
-    In the binary task, the ensemble predicts the positive class if mean_k(p_k) >= mean_k(t_k),
-    i.e. if mean_k(p_k - t_k) >= 0: the average margin of the models over their own thresholds.
+    The score of the ensemble is the mean of the scores of the models. It predicts the positive class
+    if s >= 0 (binary) or the class with the highest s_c (multiclass). With a single model, the
+    predictions are the ones of the model with its own thresholds.
 
-    It has the same interface as the individual models (forward, predict_proba, predict).
+    The temperatures set the logits of all the models to a common scale, so that the overconfident
+    ones do not dominate the mean (see src/training/calibration.py).
+
+    It has the same interface as the individual models (forward, predict_proba, predict). The
+    thresholds are already included in the scores, so the ones of the ensemble are the default ones:
+    0.5 (binary) or 1 / C (multiclass).
 
     Parameters
     ----------
     models: list[CNNClassifier_MultiClass | CNNClassifier_Binary]
         Classifiers of the ensemble, with their decision thresholds already set
+    temperatures: list[float] | None, optional
+        Temperature of each model (default = None: 1 for all of them)
     """
-    def __init__(self, models: list[CNNClassifier_MultiClass | CNNClassifier_Binary]):
+    def __init__(
+            self,
+            models: list[CNNClassifier_MultiClass | CNNClassifier_Binary],
+            temperatures: list[float] | None = None,
+        ):
         super().__init__()
 
         if not models:
             raise ValueError("The ensemble needs at least one model")
         if len({(type(model), model.thresholds.numel()) for model in models}) > 1:
             raise ValueError("All the models of the ensemble must have the same task")
+        if temperatures is None:
+            temperatures = [1.0] * len(models)
+        if len(temperatures) != len(models) or min(temperatures) <= 0:
+            raise ValueError("The ensemble needs one positive temperature per model")
 
         self.models = nn.ModuleList(models)
         self.binary = isinstance(models[0], CNNClassifier_Binary)
+        self.register_buffer("temperatures", torch.tensor(temperatures, dtype=torch.float32))
+        n_thresholds = models[0].thresholds.numel()
         self.register_buffer(
-            "thresholds", torch.stack([model.thresholds for model in models]).mean(dim=0)
+            "thresholds", torch.full((n_thresholds,), 0.5 if self.binary else 1 / n_thresholds)
         )
-
-    def _mean_proba(self, x: torch.Tensor) -> torch.Tensor:
-        """
-        Mean of the probabilities of the models: (batch, num_classes); binary: (batch,)
-        """
-        logits = torch.stack([model(x) for model in self.models])
-        probs = torch.sigmoid(logits) if self.binary else torch.softmax(logits, dim=-1)
-        return probs.mean(dim=0)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
-        Returns the logits equivalent to the mean probabilities (their softmax, or sigmoid if
-        binary, are the mean probabilities), of shape (batch, num_classes); binary: (batch,)
+        Returns the scores (mean of the distances of the models to their thresholds), of shape
+        (batch, num_classes); binary: (batch,)
         """
-        proba = self._mean_proba(x)
-        if self.binary:
-            return torch.logit(proba, eps=1e-7)
-        return torch.log(proba.clamp_min(1e-12))
+        scores = []
+        for model, temperature in zip(self.models, self.temperatures):
+            logits = model(x)
+            if self.binary:
+                distance = logits - torch.logit(model.thresholds)
+            else:
+                distance = torch.log_softmax(logits, dim=-1) - torch.log(model.thresholds)
+            scores.append(distance / temperature)
+        return torch.stack(scores).mean(dim=0)
 
     @torch.no_grad()
     def predict_proba(self, x: torch.Tensor) -> torch.Tensor:
         """
-        Returns the mean of the probabilities of the models: class probabilities, of shape
-        (batch, num_classes); binary: probability of the positive class, of shape (batch,).
+        Returns the scores between 0 and 1: their softmax, of shape (batch, num_classes); binary:
+        their sigmoid, of shape (batch,), where 0.5 is the decision threshold. They are not
+        calibrated probabilities.
         The model must be set in eval mode by the caller.
         """
-        return self._mean_proba(x)
+        scores = self.forward(x)
+        return torch.sigmoid(scores) if self.binary else torch.softmax(scores, dim=-1)
 
     @torch.no_grad()
     def predict(self, x: torch.Tensor) -> torch.Tensor:
         """
-        Returns the predicted class, of shape (batch,), with the thresholds of the ensemble (same
-        rule as the individual models).
+        Returns the predicted class, of shape (batch,).
         The model must be set in eval mode by the caller.
         """
-        proba = self.predict_proba(x)
-        if self.binary:
-            return (proba >= self.thresholds).long()
-        return torch.argmax(proba / self.thresholds, dim=1)
+        scores = self.forward(x)
+        return (scores >= 0).long() if self.binary else torch.argmax(scores, dim=1)
 
 
 def build_ensemble(config: dict, n_models: int) -> CNNEnsemble:
     """
     Returns an ensemble of `n_models` classifiers with the same architecture and random weights
-    (to load the state_dict of a saved ensemble).
+    (to load the state_dict of a saved ensemble, with its thresholds and temperatures).
 
     Parameters
     ----------

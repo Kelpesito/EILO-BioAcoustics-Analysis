@@ -3,7 +3,8 @@ evaluate_classifier.py
 
 Evaluates the final model (ensemble of the models of the folds, see train_classifier.py) on the
 test set (fold -1), which is not used in any of the previous steps:
-    1. Predict the test set with the decision thresholds stored in the ensemble
+    1. Predict the test set. The decision thresholds of the models are already included in the
+       scores of the ensemble (see src/models/ensemble.py), so its threshold is 0.5 (binary)
     2. Compute the metrics, with 95 % confidence intervals (bootstrap of the patients: the fragments
        of the same patient are not independent)
     3. Save the figures
@@ -24,7 +25,7 @@ Generates:
         test_metrics.csv: metrics and their confidence intervals. Precision, recall and F1: of the
             Adventitious class (binary) or macro (multiclass)
         test_class_metrics.csv: threshold and metrics of each class
-        test_predictions.csv: probabilities and prediction of each fragment
+        test_predictions.csv: scores (between 0 and 1) and prediction of each fragment
         figures/{figure}.{png, svg, html}: pr_curves, confusion_matrix and metrics
 
 Execution:

@@ -11,8 +11,13 @@ Trains the classification model (2D-CNN) with the best hyperparameters of the tu
        src/training/thresholds.py), and overwrite the model with them. Objective:
         - multiclass: macro F1
         - binary: F1 of the Adventitious class
-    4. Final model: ensemble of the models of the folds (see src/models/ensemble.py)
-    5. Save the figures
+       The temperature of each model is also fitted on its validation fold (see
+       src/training/calibration.py)
+    4. Final model: ensemble of the models of the folds, which averages their distances to their
+       thresholds in the logit domain (see src/models/ensemble.py)
+    5. Summary of the metrics, with all the folds and corrected: without fold 1, since the
+       hyperparameters were selected with it
+    6. Save the figures
 
 The test set (fold -1) is not used. The metrics with the optimized thresholds are optimistic,
 since the thresholds are optimized on the same fold.
@@ -32,7 +37,9 @@ Generates:
         cv_history.csv: metrics of each epoch of each fold
         cv_results.csv: final metrics of each fold (default thresholds)
         cv_predictions.csv: validation probabilities and predictions of each fragment
-        cv_thresholds.csv: optimized thresholds of each fold, and metrics before and after
+        cv_thresholds.csv: optimized thresholds and temperature of each fold, and metrics with the
+            default and the optimized thresholds
+        cv_summary.csv: mean and standard deviation of the metrics, with all the folds and corrected
         figures/{figure}.{png, svg, html}: learning_curves, pr_curves, thresholds,
             confusion_matrices and metrics
     classification/results/{model}/models/cv/{model}_fold_{k}.pt
@@ -48,8 +55,8 @@ Execution:
         - classification: classification task (default = multiclass):
             - multiclass
             - binary
-        --skip-cv: Do not train; use the models of the folds already saved (steps 3 to 5)
-        --only-figures: Only save the figures (step 5), from the .csv files already saved. Neither
+        --skip-cv: Do not train; use the models of the folds already saved (steps 3 to 6)
+        --only-figures: Only save the figures (step 6), from the .csv files already saved. Neither
             the models nor the images are needed
 """
 
@@ -68,6 +75,8 @@ from src.data.dataset import CachedImageDataset
 from src.data.transforms import get_deterministic_transforms
 from src.models.cnn2d import is_binary
 from src.models.ensemble import CNNEnsemble
+from src.training.calibration import fit_temperature
+from src.training.summary import summarize_folds
 from src.training.thresholds import apply_thresholds, compute_metrics, default_thresholds, optimize_thresholds
 from src.training.train import DEVICE, IMG_SIZE, train_cv
 from src.utils.checkpoint import load_model, save_model
@@ -151,12 +160,13 @@ def optimize_fold_thresholds(
         class_to_idx: dict[str, int],
         model_name: str,
         folds: list[int],
-    ) -> None:
+    ) -> list[float]:
     """
     Optimizes the decision thresholds of the model of each fold on its validation set, prints them
-    and overwrites the saved model with the new thresholds. Saves cv_predictions.csv (validation
-    probabilities and predictions of every fold) and cv_thresholds.csv (thresholds of each fold, and
-    metrics with the default and the optimized ones).
+    and overwrites the saved model with the new thresholds. It also fits the temperature of each
+    model. Saves cv_predictions.csv (validation probabilities and predictions of every fold) and
+    cv_thresholds.csv (thresholds and temperature of each fold, and metrics with the default and the
+    optimized thresholds).
 
     Parameters
     ----------
@@ -172,13 +182,18 @@ def optimize_fold_thresholds(
         Model name
     folds: list[int]
         Cross-Validation folds
+
+    Returns
+    -------
+    list[float]
+        Temperature of the model of each fold, only used in the ensemble
     """
     binary = is_binary(len(class_to_idx))
     classes = np.array(sorted(class_to_idx, key=class_to_idx.get))
     prob_classes = classes[1:] if binary else classes
     f1_name = f"F1 ({classes[1]})" if binary else "F1 (macro)"
 
-    predictions, rows = [], []
+    predictions, rows, temperatures = [], [], []
     for fold in folds:
         path = get_fold_model_path(model_name, fold)
         model, checkpoint = load_model(path, DEVICE)
@@ -187,6 +202,8 @@ def optimize_fold_thresholds(
 
         default = default_thresholds(y_prob)
         optimized = optimize_thresholds(y_true, y_prob)
+        temperature = fit_temperature(y_true, y_prob)
+        temperatures.append(temperature)
         metrics_default = compute_metrics(y_true, y_prob, default)
         metrics_optimized = compute_metrics(y_true, y_prob, optimized)
 
@@ -197,12 +214,14 @@ def optimize_fold_thresholds(
         values = " | ".join(f"{cls}: {t:.4f}" for cls, t in zip(prob_classes, optimized))
         print(
             f"Fold {fold}: {values} (default: {default[0]:.4f}) -> "
-            f"{f1_name}: {metrics_default['f1']:.4f} -> {metrics_optimized['f1']:.4f}"
+            f"{f1_name}: {metrics_default['f1']:.4f} -> {metrics_optimized['f1']:.4f} | "
+            f"Temperature: {temperature:.4f}"
         )
 
         rows.append({
             "fold": fold,
             **{f"threshold_{cls}": t for cls, t in zip(prob_classes, optimized)},
+            "temperature": temperature,
             **{f"{metric}_default": value for metric, value in metrics_default.items()},
             **{f"{metric}_optimized": value for metric, value in metrics_optimized.items()},
         })
@@ -219,11 +238,13 @@ def optimize_fold_thresholds(
     pd.concat(predictions, ignore_index=True).to_csv(results_path / "cv_predictions.csv", index=False)
     pd.DataFrame(rows).to_csv(results_path / "cv_thresholds.csv", index=False)
 
+    return temperatures
 
-def save_ensemble(model_name: str, folds: list[int]) -> None:
+
+def save_ensemble(model_name: str, folds: list[int], temperatures: list[float]) -> None:
     """
     Builds the final model, the ensemble of the models of the folds (with their optimized
-    thresholds), and saves it.
+    thresholds and their temperatures), and saves it.
 
     Parameters
     ----------
@@ -231,16 +252,38 @@ def save_ensemble(model_name: str, folds: list[int]) -> None:
         Model name
     folds: list[int]
         Cross-Validation folds
+    temperatures: list[float]
+        Temperature of the model of each fold (output of `optimize_fold_thresholds`)
     """
     models, checkpoints = zip(*[load_model(get_fold_model_path(model_name, fold)) for fold in folds])
-    ensemble = CNNEnsemble(list(models))
+    ensemble = CNNEnsemble(list(models), temperatures)
 
     path = get_ensemble_path(model_name)
     path.parent.mkdir(parents=True, exist_ok=True)
     save_model(ensemble, path, checkpoints[0]["config"], checkpoints[0]["class_to_idx"])
 
-    print(f"Ensemble thresholds (mean of the folds): {[round(t, 4) for t in ensemble.thresholds.tolist()]}")
     print(f"Final model saved in {path}")
+
+
+def save_cv_summary(model_name: str) -> None:
+    """
+    Saves cv_summary.csv and prints it: mean and standard deviation over the folds of the PR-AUC,
+    the thresholds, the temperature and the metrics, with all the folds and corrected (see
+    `summarize_folds`).
+
+    Parameters
+    ----------
+    model_name: str
+        Model name
+    """
+    results_path = get_cv_path(model_name)
+    results_df = pd.read_csv(results_path / "cv_results.csv")
+    thresholds_df = pd.read_csv(results_path / "cv_thresholds.csv")
+
+    pr_auc_cols = [col for col in results_df.columns if col.startswith("pr_auc")]
+    summary = summarize_folds(results_df[["fold", *pr_auc_cols]].merge(thresholds_df, on="fold"))
+    summary.to_csv(results_path / "cv_summary.csv", index_label="metric")
+    print(summary.to_string(float_format="{:.4f}".format))
 
 
 def save_cv_figures(model_name: str, class_to_idx: dict[str, int]) -> None:
@@ -338,10 +381,13 @@ def train_classifier(rtf_type: str, task: str, skip_cv: bool) -> None:
         )
 
     print("\nOptimizing thresholds...", flush=True)
-    optimize_fold_thresholds(df, df_config, origin, class_to_idx, model_name, folds)
+    temperatures = optimize_fold_thresholds(df, df_config, origin, class_to_idx, model_name, folds)
 
     print("\nBuilding the ensemble...", flush=True)
-    save_ensemble(model_name, folds)
+    save_ensemble(model_name, folds, temperatures)
+
+    print("\nCV summary (corrected: without the fold of the hyperparameter tuning)", flush=True)
+    save_cv_summary(model_name)
 
     print("\nSaving figures...", flush=True)
     save_cv_figures(model_name, class_to_idx)

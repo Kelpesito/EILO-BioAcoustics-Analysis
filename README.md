@@ -143,6 +143,12 @@ EILO-BioAcoustics-Analysis/
 ---
 
 ## 📝 Changelog
+
+- **v3.1.7**
+    - New version of `classification/training.ipynb`: tables and figures of the results of the pipeline (data splits, hyperparameter tuning, cross-validation, test and error analysis). The functionality of the previous version is in the scripts of steps 2 and 3.
+    - Cross-validation metrics (`classification/train_classifier.py`): mean and standard deviation with the 5 folds and **corrected**, without fold 1 (the hyperparameters were selected with it). New file `cv_summary.csv`, and also shown in the `metrics` figure and in `classification/training.ipynb`.
+    - Final model (`classification/src/models/ensemble.py`): mean of the distances of the models to their own thresholds in the logit domain, divided by their temperature (temperature scaling, new `classification/src/training/calibration.py`). Before, mean of the probabilities and of the thresholds. The ensembles already saved must be generated again (`train_classifier.py --skip-cv`).
+
 - **v3.1.6**
     - Executed test.
 

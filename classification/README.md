@@ -51,7 +51,7 @@ classification/
 ├── save_study_figures.py        ← figures of a stored study of step 2 (without training)
 ├── train_classifier.py          ← step 3
 ├── evaluate_classifier.py       ← step 4
-├── training.ipynb               ← hyperparameter tuning + cross-validation (work in progress)
+├── training.ipynb               ← tables and figures of the results of steps 1 to 4
 ├── models/
 │   └── <model>_ensemble.pt      ← final model (step 3), e.g. STFT_binary_ensemble.pt
 ├── results/
@@ -75,7 +75,9 @@ classification/
     │   │   ├── ema.py            ← exponential moving average of the monitored metric
     │   │   └── lwu_ca.py          ← linear warmup + cosine annealing LR schedule (alternative, not used by default)
     │   ├── losses.py            ← FocalLoss / BinaryFocalLoss
-    │   └── thresholds.py        ← optimization of the decision thresholds
+    │   ├── thresholds.py        ← optimization of the decision thresholds
+    │   ├── calibration.py       ← temperature scaling of the models of the ensemble
+    │   └── summary.py           ← mean and std of the metrics over the folds (all and corrected)
     ├── tuning/
     │   └── tune.py              ← Optuna hyperparameter search (model + training params)
     └── utils/
@@ -233,16 +235,17 @@ Trains the 2D-CNN with the best hyperparameters of step 2 and builds the final m
 
 1. Loads the hyperparameters of the best trial of the Optuna study.
 2. Runs the 5-fold cross-validation with `train_cv()`: one model per fold. The models and the metrics are saved at the end of each fold.
-3. Optimizes the [decision thresholds](#️-decision-thresholds--thresholdspy) of each model on its validation fold, prints them and overwrites the model with them.
+3. Optimizes the [decision thresholds](#️-decision-thresholds--thresholdspy) of each model on its validation fold, prints them and overwrites the model with them. It also fits the [temperature](#-final-model--ensemblepy) of each model.
 4. Saves the final model: the [ensemble](#-final-model--ensemblepy) of the 5 models.
-5. Saves the figures.
+5. Summarizes the metrics (mean ± std): with the 5 folds and **corrected**, without fold 1, since the hyperparameters were selected with it.
+6. Saves the figures.
 
 | Argument | Description |
 |:---------|:------------|
 | `-t`, `--type` | RTF used as input of the model (required), as in step 2 |
 | `-c`, `--classification` | Classification task: `multiclass` (default) or `binary` |
-| `--skip-cv` | Do not train: repeat points 3 to 5 with the models of the folds already saved |
-| `--only-figures` | Only point 5, from the `.csv` files of `results/<model>/cv/` (e.g. if Chrome was not installed when the training finished). Neither the models nor the images are needed, and nothing else is modified. Not compatible with `--skip-cv` |
+| `--skip-cv` | Do not train: repeat points 3 to 6 with the models of the folds already saved |
+| `--only-figures` | Only point 6, from the `.csv` files of `results/<model>/cv/` (e.g. if Chrome was not installed when the training finished). Neither the models nor the images are needed, and nothing else is modified. Not compatible with `--skip-cv` |
 
 **Requires:** `classification/splits/splits.csv` (step 1), `classification/results/<model>/optuna/<model>.db` (step 2 with `-s`) and `dataset/dataset/spectrogram/{id}.tiff`.
 
@@ -254,7 +257,8 @@ classification/results/<model>/
 │   ├── cv_history.csv              # metrics of each epoch of each fold
 │   ├── cv_results.csv              # final metrics of each fold (default thresholds)
 │   ├── cv_predictions.csv          # validation probabilities and predictions of each fragment
-│   ├── cv_thresholds.csv           # optimized thresholds, and metrics before and after
+│   ├── cv_thresholds.csv           # optimized thresholds, temperature, and metrics before and after
+│   ├── cv_summary.csv              # mean and std of the metrics: 5 folds and corrected (without fold 1)
 │   └── figures/
 │       └── {learning_curves, pr_curves, thresholds,
 │            confusion_matrices, metrics}.{png, svg, html}
@@ -281,14 +285,14 @@ predictions = model.predict(images)  # with the thresholds stored in the model
 ```
 
 > - Existing results of the same model are **overwritten** (except the TensorBoard logs, which are added to the old ones).
-> - The metrics with the optimized thresholds are **optimistic**: the thresholds are fitted to the same fold where they are evaluated. Those of fold 1 are also optimistic because the hyperparameters were selected on it.
+> - The metrics with the optimized thresholds are **optimistic**: the thresholds are fitted to the same fold where they are evaluated. Those of fold 1 are also optimistic because the hyperparameters were selected on it: see the corrected means.
 > - The test set (fold `-1`) is not used, so the ensemble is not evaluated in this step (each train/val fragment was used to train 4 of its 5 models): see [step 4](#4️⃣-evaluate-the-final-model--evaluate_classifierpy).
 
 ---
 
 ## 4️⃣ Evaluate the final model — `evaluate_classifier.py`
 
-Evaluates the [ensemble](#-final-model--ensemblepy) on the test set (fold `-1`), with the decision thresholds stored in it. The 95 % confidence intervals are computed by bootstrap of the **patients** (2000 resamples), since the fragments of the same patient are not independent.
+Evaluates the [ensemble](#-final-model--ensemblepy) on the test set (fold `-1`), whose scores already include the decision thresholds of the models (threshold of the ensemble: 0.5 in the binary task). The 95 % confidence intervals are computed by bootstrap of the **patients** (2000 resamples), since the fragments of the same patient are not independent.
 
 | Argument | Description |
 |:---------|:------------|
@@ -303,7 +307,7 @@ Evaluates the [ensemble](#-final-model--ensemblepy) on the test set (fold `-1`),
 classification/results/<model>/test/
 ├── test_metrics.csv         # PR-AUC, precision, recall, F1, balanced accuracy and MCC, with their CI
 ├── test_class_metrics.csv   # threshold, precision, recall, F1, PR-AUC and support of each class
-├── test_predictions.csv     # probabilities and prediction of each fragment
+├── test_predictions.csv     # scores (between 0 and 1) and prediction of each fragment
 └── figures/
     └── {pr_curves, confusion_matrix, metrics}.{png, svg, html}
 ```
@@ -338,6 +342,8 @@ The `src/` package implements the model, data pipeline, and training/tuning logi
 | `training` | `callbacks/lwu_ca.py` | Linear warmup + cosine annealing LR schedule (alternative scheduler, not used by default — see [scheduler section](#-learning-rate-scheduler--build_schedulerpy)) |
 | `training` | `losses.py` | `FocalLoss` (multiclass) and `BinaryFocalLoss` (single logit), for the class-imbalanced label distribution. Both weight each sample by its class weight and divide by the sum of the weights; `BinaryFocalLoss` gives the same value as `FocalLoss` on the 2-class logits `(0, z)` |
 | `training` | `thresholds.py` | Optimization of the [decision thresholds](#️-decision-thresholds--thresholdspy), and the metrics that depend on them |
+| `training` | `calibration.py` | `fit_temperature()`: [temperature scaling](#-final-model--ensemblepy) of the models of the ensemble |
+| `training` | `summary.py` | `summarize_folds()`: mean and std of the metrics, with all the folds and corrected (without `TUNING_FOLD = 1`) |
 | `tuning` | `tune.py` | Optuna hyperparameter search (`tune()`); see below |
 | `utils` | `build_loss.py` / `build_optimizer.py` / `build_scheduler.py` | Factories building the loss (CE / focal; binary versions with `binary=True`), optimizer (Adam / AdamW / SGD), and LR scheduler (`ReduceLROnPlateau` by default, or `lwu_ca`) from a plain hyperparameter dict |
 | `utils` | `checkpoint.py` | `save_model()` / `load_model()`: each `.pt` contains the architecture (`config`), the labels (`class_to_idx`), the weights and the thresholds, so the model is rebuilt from the file alone |
@@ -498,7 +504,17 @@ The training metrics (`evaluate()`) always use the default thresholds. The monit
 
 ### 🤝 Final model — `ensemble.py`
 
-`CNNEnsemble` combines the models of the 5 folds (soft voting): its probability is the **mean of their probabilities**, and its thresholds are the **mean of their thresholds**. In the binary task, this is equivalent to predicting `Adventitious` when the average margin of the models over their own thresholds, `mean(p_k − t_k)`, is not negative.
+`CNNEnsemble` combines the models of the 5 folds. The score of each model is its **distance to its own decision threshold in the logit domain**, divided by its temperature, and the score of the ensemble is the mean of the 5:
+
+| | Multiclass | Binary |
+|:--|:--|:--|
+| Score of model `k` | `s_kc = (log p_kc − log t_kc) / T_k` | `s_k = (logit p_k − logit t_k) / T_k` |
+| Decision rule | Class with the highest `mean_k(s_kc)` | `Adventitious` if `mean_k(s_k) ≥ 0` |
+
+- **Thresholds**: each model is compared with its own threshold, so the ones of the ensemble are the default ones. `predict_proba()` returns the sigmoid (or softmax) of the scores: in the binary task, the threshold is always 0.5. They are not calibrated probabilities.
+- **Temperature** `T_k` (temperature scaling, `calibration.py`): the overfitted models are overconfident, with larger logits, and would dominate the mean. `fit_temperature()` minimizes the cross-entropy of `softmax(z / T + b)` on the validation fold of each model. The bias `b` absorbs the shift caused by the class weights of the loss, and is discarded because it cancels out in the distance to the threshold. The temperature does not change the predictions of each individual model.
+
+> The `.pt` files of ensembles saved before v3.1.8 (mean of the probabilities and of the thresholds) cannot be loaded. To convert them, run `train_classifier.py --skip-cv`.
 
 It has the same interface as the individual models (`forward()`, `predict_proba()` and `predict()`).
 
@@ -536,7 +552,7 @@ and browse to http://localhost:6006. It refreshes while training runs. Useful ta
 - **SCALARS** — curves of every run overlaid; filter runs with a regex (e.g. `trial_(3|17)`) and set the *Smoothing* slider to 0 to see `pr_auc/val_ema` exactly as computed (the slider is only a display smoothing).
 - **HPARAMS** — one row per trial (table, parallel coordinates and scatter views) to relate hyperparameters to `best_score_ema`. The score is also written as the hparam column `best_score_ema`, because on Windows TensorBoard leaves the metric column empty. All hyperparameters are logged, but TensorBoard only shows the first 5 by default: tick the rest in the *Hyperparameters* list of the left panel.
 
-> Paths are relative to the working directory: `hyperparameter_tuning.py` is run from the project root, so its logs end up under `classification/results/<study_name>/tensorboard/`; when running from `training.ipynb` (cwd = `classification/`), they end up under `classification/classification/results/<study_name>/tensorboard/`, in the same model folder as the Optuna `.db`. Re-using a `<study_name>`/`<model_name>` after deleting its study or results mixes old and new event files in the same run — delete the matching TensorBoard folder too (or use a new name).
+> Paths are relative to the working directory: the scripts must be run from the project root, so that the logs end up under `classification/results/<study_name>/tensorboard/`. Re-using a `<study_name>`/`<model_name>` after deleting its study or results mixes old and new event files in the same run — delete the matching TensorBoard folder too (or use a new name).
 
 ---
 
@@ -658,7 +674,8 @@ classification/
         │   ├── cv_history.csv         # per-fold, per-epoch metrics
         │   ├── cv_results.csv         # per-fold final validation metrics
         │   ├── cv_predictions.csv     # validation probabilities and predictions of each fragment
-        │   ├── cv_thresholds.csv      # optimized thresholds, and metrics before and after
+        │   ├── cv_thresholds.csv      # optimized thresholds, temperature, and metrics before and after
+        │   ├── cv_summary.csv         # mean and std of the metrics: 5 folds and corrected (without fold 1)
         │   └── figures/               # cross-validation figures (.png, .svg, .html)
         ├── models/                    ← step 3 (train_classifier.py)
         │   └── cv/
@@ -666,7 +683,7 @@ classification/
         ├── test/                      ← step 4 (evaluate_classifier.py)
         │   ├── test_metrics.csv       # metrics and their confidence intervals
         │   ├── test_class_metrics.csv # metrics of each class
-        │   ├── test_predictions.csv   # probabilities and prediction of each fragment
+        │   ├── test_predictions.csv   # scores and prediction of each fragment
         │   └── figures/               # test figures (.png, .svg, .html)
         └── tensorboard/               # TensorBoard event files (always written)
             ├── optuna/
@@ -685,9 +702,9 @@ classification/
 
 Interactive counterpart to [`get_splits.py`](#1️⃣-build-patient-level-data-splits--get_splitspy): builds the same patient-level, stratified train/val/test partition, with the added ability to inspect split statistics and patient-distribution histograms before saving `splits/splits.csv`.
 
-### [training.ipynb](training.ipynb) — Hyperparameter tuning and cross-validation *(work in progress)*
+### [training.ipynb](training.ipynb) — Results of the pipeline
 
-Drives the [training and hyperparameter tuning](#️-training-and-hyperparameter-tuning) infrastructure in `src/`: loads `splits/splits.csv`, then runs an Optuna study via `tune()` over a chosen input representation (e.g. `STFT` spectrograms). `TASK` selects the classification task as `-c` does in the script: `"multiclass"` (`FILTERED_IDX`, `label`, study `STFT`) or `"binary"` (`BINARY_IDX`, `category`, study `STFT_binary`); `num_classes` and the study name follow from it. The figures and the list of trials show the actual values of the hyperparameters (see [`with_actual_values()`](#️-hyperparameter-search-space--tunepy)). The hyperparameter-tuning part now has its script counterpart, [`hyperparameter_tuning.py`](#2️⃣-tune-the-hyperparameters--hyperparameter_tuningpy) (step 2), following the same pattern as `get_splits.py`/`data_splits.ipynb`. The notebook is **not yet finished** — it does not include the cross-validation stage, which has its own script, [`train_classifier.py`](#3️⃣-train-the-classifier--train_classifierpy) (step 3).
+Tables and figures of the results of one model, chosen with `RTF` and `TASK` (e.g. `STFT_binary`): data splits, hyperparameter tuning, cross-validation, evaluation on the test set, and error analysis by type of sound and by patient. It only reads the files of `results/<model>/` (it does not train or save anything) and uses the same figure functions as the scripts. Requires the results of steps 1 to 4.
 
 ---
 
