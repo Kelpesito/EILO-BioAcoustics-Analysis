@@ -23,6 +23,8 @@ Execution:
 """
 
 
+import argparse
+from functools import partial
 from multiprocessing import Pool
 from pathlib import Path
 import os
@@ -46,13 +48,37 @@ DATASET_PATH = Path("dataset")
 DATASET_DATASET_PATH = DATASET_PATH / "dataset"
 FRAGMENTS_PATH = DATASET_DATASET_PATH / "audio"
 PREPROCESSED_PATH = DATASET_DATASET_PATH / "preprocessed"
+PREPROCESSED_NO_DENOISE_PATH = DATASET_DATASET_PATH / "preprocessed_no_denoise"  # Without transient removal
 
 
-def create_folder_structure() -> None:
+def get_preprocessed_path(denoise: bool = True) -> Path:
     """
-    Creates the folder of the pre-processed fragments (PREPROCESSED_PATH), if it does not exist.
+    Folder of the pre-processed fragments: PREPROCESSED_PATH, or PREPROCESSED_NO_DENOISE_PATH without
+    transient removal.
+
+    Parameters
+    ----------
+    denoise: bool, optional
+        Whether the transient removal is applied (default = True)
+
+    Returns
+    -------
+    Path
+        The folder
     """
-    PREPROCESSED_PATH.mkdir(exist_ok=True)
+    return PREPROCESSED_PATH if denoise else PREPROCESSED_NO_DENOISE_PATH
+
+
+def create_folder_structure(denoise: bool = True) -> None:
+    """
+    Creates the folder of the pre-processed fragments (see get_preprocessed_path), if it does not exist.
+
+    Parameters
+    ----------
+    denoise: bool, optional
+        Whether the transient removal is applied (default = True)
+    """
+    get_preprocessed_path(denoise).mkdir(exist_ok=True)
 
 
 def cyclic_pad_crossfade(signal: np.ndarray, n_target: int, fs: float,
@@ -189,7 +215,7 @@ def standardize(signal: np.ndarray) -> np.ndarray:
     return (signal - mu) / sigma
 
 
-def pre_process(signal, fs, rng: random.Random):
+def pre_process(signal, fs, rng: random.Random, denoise: bool = True):
     """
     Pre-processes a fragment: transient (click) removal, duration normalization to SEGMENT_DURATION
     (cyclic padding + random window if shorter, most energetic window otherwise) and standardization.
@@ -202,6 +228,8 @@ def pre_process(signal, fs, rng: random.Random):
         Sample frequency
     rng: random.Random
         Random generator for the window of the cyclic padding (seeded per fragment)
+    denoise: bool, optional
+        Whether the transient removal is applied (default = True)
 
     Returns
     -------
@@ -209,7 +237,8 @@ def pre_process(signal, fs, rng: random.Random):
         The pre-processed fragment (SEGMENT_DURATION seconds, z-score)
     """
     # Transient (click) removal
-    signal = remove_noise(signal, fs)
+    if denoise:
+        signal = remove_noise(signal, fs)
 
     # Duration normalization
     duration = len(signal)/fs
@@ -222,14 +251,16 @@ def pre_process(signal, fs, rng: random.Random):
     return standardize(pre_signal)
 
 
-def pre_process_file(file: str) -> None:
+def pre_process_file(file: str, denoise: bool = True) -> None:
     """
-    Pre-processes a single fragment and saves it in PREPROCESSED_PATH as .wav.
+    Pre-processes a single fragment and saves it as .wav (see get_preprocessed_path).
 
     Parameters
     ----------
     file: str
         Fragment file name (.wav), relative to FRAGMENTS_PATH
+    denoise: bool, optional
+        Whether the transient removal is applied (default = True)
     """
     name = Path(file).stem
     wav_file = FRAGMENTS_PATH / file
@@ -239,19 +270,24 @@ def pre_process_file(file: str) -> None:
 
     # Pre-process fragment (seeded per fragment: reproducible regardless of processing order)
     rng = random.Random(SEED + int(name))
-    pre_signal = pre_process(signal, fs, rng)
+    pre_signal = pre_process(signal, fs, rng, denoise)
 
     # Save .wav
-    sf.write(PREPROCESSED_PATH / f"{name}.wav", pre_signal, fs, subtype=SUBTYPE)
+    sf.write(get_preprocessed_path(denoise) / f"{name}.wav", pre_signal, fs, subtype=SUBTYPE)
 
 
-def pre_process_fragments() -> None:
+def pre_process_fragments(denoise: bool = True) -> None:
     """
-    Pre-processes every fragment of FRAGMENTS_PATH and saves them in PREPROCESSED_PATH. The fragments are
-    processed in parallel, one per worker process.
+    Pre-processes every fragment of FRAGMENTS_PATH and saves them (see get_preprocessed_path). The fragments
+    are processed in parallel, one per worker process.
+
+    Parameters
+    ----------
+    denoise: bool, optional
+        Whether the transient removal is applied (default = True)
     """
     files = sorted(os.listdir(FRAGMENTS_PATH))
-    worker = pre_process_file
+    worker = partial(pre_process_file, denoise=denoise)
 
     with Pool() as pool:  # As many workers as CPU cores
         results = pool.imap_unordered(worker, files, chunksize=CHUNKSIZE)
@@ -260,12 +296,16 @@ def pre_process_fragments() -> None:
 
     
 def main():
+    parser = argparse.ArgumentParser(description="Pre-process the fragments and save them")
+    parser.add_argument("--no-denoise", action="store_true", help="Do not apply the transient removal")
+    denoise = not parser.parse_args().no_denoise
+
     # Create folder if it does not exists
     print("\nSetting up folder structure\n")
-    create_folder_structure()
+    create_folder_structure(denoise)
     
     # Preprocess signals
-    pre_process_fragments()
+    pre_process_fragments(denoise)
     print()
     
 if __name__ == "__main__":

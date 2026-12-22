@@ -144,6 +144,12 @@ EILO-BioAcoustics-Analysis/
 
 ## 📝 Changelog
 
+- **v3.2.0**
+    - New variant of the input without the transient (click) removal, to measure its effect on the classification:
+        - `dataset/pre_process_fragments.py`: option `--no-denoise`, which skips `remove_noise()` and saves the fragments in `dataset/dataset/preprocessed_no_denoise/`. Without it, the pre-processing is unchanged.
+        - `dataset/get_rtf.py`: new type `STFT_no_denoise`, the same STFT computed from `preprocessed_no_denoise/` and saved in `dataset/dataset/spectrogram_no_denoise/`.
+        - `classification/hyperparameter_tuning.py`: new type `STFT_no_denoise` (also accepted by `save_study_figures.py`, `train_classifier.py` and `evaluate_classifier.py`); its results are saved in `classification/results/STFT_no_denoise_binary/`.
+
 - **v3.1.9**
     - Reexecuted
 

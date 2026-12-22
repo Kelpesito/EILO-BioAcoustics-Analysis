@@ -35,16 +35,24 @@ from src.calculate_rtf import calculate_rtf
 CHUNKSIZE = 1  # Fragments sent to each worker per batch
 
 # Representaciones Tiempo-Frecuencia disponibles
-RTFS = ["STFT"]
+RTFS = ["STFT", "STFT_no_denoise"]  # STFT_no_denoise: STFT without transient removal
 
 # Paths
 DATASET_PATH = Path("dataset")
 DATASET_DATASET_PATH = DATASET_PATH / "dataset"
 PREPROCESSED_PATH = DATASET_DATASET_PATH / "preprocessed"
+PREPROCESSED_NO_DENOISE_PATH = DATASET_DATASET_PATH / "preprocessed_no_denoise"
 SPECTROGRAMS_PATH = DATASET_DATASET_PATH / "spectrogram"
 
 PATHS = {
-    "STFT": SPECTROGRAMS_PATH
+    "STFT": SPECTROGRAMS_PATH,
+    "STFT_no_denoise": DATASET_DATASET_PATH / "spectrogram_no_denoise",
+}
+
+# Pre-processed fragments and RTF computed (see src/calculate_rtf.py) of each type
+SOURCES = {
+    "STFT": (PREPROCESSED_PATH, "STFT"),
+    "STFT_no_denoise": (PREPROCESSED_NO_DENOISE_PATH, "STFT"),
 }
 
 
@@ -76,20 +84,21 @@ def process_file(file: str, rtf_type: str, path: Path) -> None:
     Parameters
     ----------
     file: str
-        Pre-processed fragment file name (.wav), relative to PREPROCESSED_PATH
+        Pre-processed fragment file name (.wav), relative to the folder of the pre-processed fragments (SOURCES)
     rtf_type: str
         The desired RTF type to generate
     path: Path
         The folder path for the RTF images
     """
     name = Path(file).stem
-    wav_file = PREPROCESSED_PATH / file
+    preprocessed_path, rtf_function = SOURCES[rtf_type]
+    wav_file = preprocessed_path / file
 
     # Open file .wav
     signal, fs = sf.read(wav_file)
 
     # Calculate RTF
-    rtf = calculate_rtf(rtf_type, signal, fs)
+    rtf = calculate_rtf(rtf_function, signal, fs)
 
     # Save RTF
     tifffile.imwrite(f"{path / name}.tiff", rtf)
@@ -107,7 +116,7 @@ def get_RTFs(rtf_type: str, path: Path) -> None:
     path: Path
         The folder path for the RTF images
     """
-    files = sorted(os.listdir(PREPROCESSED_PATH))
+    files = sorted(os.listdir(SOURCES[rtf_type][0]))
     worker = partial(process_file, rtf_type=rtf_type, path=path)
 
     with Pool() as pool:  # As many workers as CPU cores

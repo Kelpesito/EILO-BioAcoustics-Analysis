@@ -72,7 +72,7 @@ TASKS = {
 }
 
 # Representaciones Tiempo-Frecuencia disponibles
-RTFS = ["STFT"]
+RTFS = ["STFT", "STFT_no_denoise"]  # STFT_no_denoise: STFT without transient removal
 
 # Paths
 SPLITS_PATH = CLASSIFICATION_PATH / "splits" / "splits.csv"
@@ -82,7 +82,8 @@ DATASET_DATASET_PATH = DATASET_PATH / "dataset"
 SPECTROGRAMS_PATH = DATASET_DATASET_PATH / "spectrogram"
 
 PATHS = {
-    "STFT": SPECTROGRAMS_PATH
+    "STFT": SPECTROGRAMS_PATH,
+    "STFT_no_denoise": DATASET_DATASET_PATH / "spectrogram_no_denoise",
 }
 
 
