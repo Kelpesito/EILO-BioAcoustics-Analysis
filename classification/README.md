@@ -40,7 +40,7 @@ The pipeline is currently **a work in progress**. The train/val/test split, the 
 
 ## 📂 Repository layout
 
-When you clone the repository, the `classification/` folder ships with the split-generation script/notebook, the hyperparameter-tuning script, the `training.ipynb` notebook, and the full `src/` package (model, data, training and tuning code) — together with the final models already trained, their Optuna studies, their cross-validation and test results (`.csv`) and their figures, but no TensorBoard logs or models of the folds. After running the steps below, see [📁 Final folder layout](#-final-folder-layout) for what ends up in this directory.
+When you clone the repository, the `classification/` folder ships with the split-generation script/notebook, the hyperparameter-tuning script, the `training.ipynb` notebook, and the full `src/` package (model, data, training and tuning code) — together with the final models already trained, the models of their folds, their Optuna studies, their cross-validation and test results (`.csv`) and their figures, but no TensorBoard logs. After running the steps below, see [📁 Final folder layout](#-final-folder-layout) for what ends up in this directory.
 
 ```
 classification/
@@ -58,6 +58,7 @@ classification/
 │   └── <model>/                 ← e.g. STFT_binary
 │       ├── optuna/              ← Optuna study (<model>.db) + figures/ (step 2)
 │       ├── cv/                  ← cross-validation results (.csv) + figures/ (step 3)
+│       ├── models/cv/           ← model of each fold, <model>_fold_<k>.pt (step 3)
 │       └── test/                ← test results (.csv) + figures/ (step 4)
 └── src/                         ← model definitions, data pipeline, training & tuning logic
     ├── data/
@@ -514,7 +515,7 @@ The training metrics (`evaluate()`) always use the default thresholds. The monit
 - **Thresholds**: each model is compared with its own threshold, so the ones of the ensemble are the default ones. `predict_proba()` returns the sigmoid (or softmax) of the scores: in the binary task, the threshold is always 0.5. They are not calibrated probabilities.
 - **Temperature** `T_k` (temperature scaling, `calibration.py`): the overfitted models are overconfident, with larger logits, and would dominate the mean. `fit_temperature()` minimizes the cross-entropy of `softmax(z / T + b)` on the validation fold of each model. The bias `b` absorbs the shift caused by the class weights of the loss, and is discarded because it cancels out in the distance to the threshold. The temperature does not change the predictions of each individual model.
 
-> The `.pt` files of ensembles saved before v3.1.8 (mean of the probabilities and of the thresholds) cannot be loaded. To convert them, run `train_classifier.py --skip-cv`.
+> The `.pt` files of ensembles saved before v3.1.7 (mean of the probabilities and of the thresholds) cannot be loaded. To convert them, run `train_classifier.py --skip-cv`.
 
 It has the same interface as the individual models (`forward()`, `predict_proba()` and `predict()`).
 

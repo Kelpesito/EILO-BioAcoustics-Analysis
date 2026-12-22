@@ -23,12 +23,13 @@ dataset/full_dataset/
 dataset/good_quality/
 dataset/poor_quality/
 
-# Results of the classification models: only the Optuna studies, the .csv files of the
-# cross-validation and of the test, and the figures are versioned
+# Results of the classification models: only the Optuna studies, the models of the folds, the .csv
+# files of the cross-validation and of the test, and the figures are versioned
 classification/results/**
 !classification/results/**/
 !classification/results/*/optuna/*.db
 !classification/results/*/optuna/figures/*
+!classification/results/*/models/cv/*.pt
 !classification/results/*/cv/*.csv
 !classification/results/*/cv/figures/*
 !classification/results/*/test/**

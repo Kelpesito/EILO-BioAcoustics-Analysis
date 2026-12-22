@@ -144,6 +144,9 @@ EILO-BioAcoustics-Analysis/
 
 ## 📝 Changelog
 
+- **v3.1.8**
+    - `.gitignore`: the models of the folds (`classification/results/<model>/models/cv/*.pt`) are now versioned.
+
 - **v3.1.7**
     - New version of `classification/training.ipynb`: tables and figures of the results of the pipeline (data splits, hyperparameter tuning, cross-validation, test and error analysis). The functionality of the previous version is in the scripts of steps 2 and 3.
     - Cross-validation metrics (`classification/train_classifier.py`): mean and standard deviation with the 5 folds and **corrected**, without fold 1 (the hyperparameters were selected with it). New file `cv_summary.csv`, and also shown in the `metrics` figure and in `classification/training.ipynb`.
