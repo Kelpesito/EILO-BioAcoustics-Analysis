@@ -144,6 +144,9 @@ EILO-BioAcoustics-Analysis/
 
 ## 📝 Changelog
 
+- **v3.1.9**
+    - Reexecuted
+
 - **v3.1.8**
     - `.gitignore`: the models of the folds (`classification/results/<model>/models/cv/*.pt`) are now versioned.
 
