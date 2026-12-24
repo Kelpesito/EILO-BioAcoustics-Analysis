@@ -136,13 +136,18 @@ EILO-BioAcoustics-Analysis/
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `dataset/`             | Data preparation pipeline: ingestion of SPRSound, metadata curation, quality filtering, fragment extraction, RTFs, label and duration filtering, and exploratory notebooks. See [dataset/README.md](dataset/README.md) for the full pipeline description. |
 | `denoising/`           | Development of the transient (click) removal filter used in the fragment pre-processing: algorithm development notebooks, interactive summary figures and evaluation of the algorithm with artificially inserted artifacts, and the plan of the optimization of its parameters. Not yet ported to the dataset pipeline. See [denoising/README.md](denoising/README.md) for the full pipeline description. |
-| `classification/`      | Respiratory sound classification pipeline (work in progress): patient-level data splits, training and hyperparameter tuning (Optuna) of a baseline 2D-CNN, and a planned ablation study for model-architecture selection. See [classification/README.md](classification/README.md) for the full pipeline description. |
+| `classification/`      | Respiratory sound classification pipeline (work in progress): patient-level data splits, training and hyperparameter tuning (Optuna) of a baseline 2D-CNN, evaluation on the test set, statistical comparison of two models, and a planned ablation study for model-architecture selection. See [classification/README.md](classification/README.md) for the full pipeline description. |
 | `ICBHI/`               | Auxiliary analysis on the ICBHI 2017 Challenge dataset: extracts per-cycle fragments and studies respiratory-cycle duration distributions in a pediatric population, as a sanity check for whether SPRSound's fragments need duration-based filtering. Not part of the main dataset/classification pipeline. See [ICBHI/README.md](ICBHI/README.md) for the full description. |
 | `README.md`            | This file.                                                                                                                |
 
 ---
 
 ## 📝 Changelog
+
+- **v3.2.2**
+    - Documentation of the statistical comparison of two models (v3.2.1):
+        - `classification/README.md`: new section of step 5 (`compare_models.py`: tests, arguments, inputs and outputs), the notebook `model_comparison.ipynb`, and the new files in the Table of Contents, Repository layout, Quickstart, Pipeline overview, `src/` modules, Final folder layout and Status (the ablation study is now step 6).
+        - `README.md`: the description of `classification/` in the Directory Overview includes the evaluation on the test set and the comparison of models.
 
 - **v3.2.1**
     - Model `STFT_no_denoise_binary` trained (cross-validation and ensemble) and evaluated on the test set; `classification/training.ipynb` executed with it.

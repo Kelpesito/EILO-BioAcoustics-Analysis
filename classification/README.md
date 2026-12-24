@@ -2,7 +2,7 @@
 
 This folder contains the **classification pipeline** for the **EILO-BioAcoustics-Analysis** project. It takes the fragment-level audio and time–frequency representations prepared by the [📊 Dataset pipeline](../dataset/README.md) and trains models to classify pediatric respiratory sounds.
 
-The pipeline is currently **a work in progress**. The train/val/test split, the hyperparameter tuning and the training (cross-validation and ensemble) of the baseline 2D-CNN are in place; the ablation study and the hierarchical-classification experiments are planned but not yet implemented (see [📋 Status](#-status) for a per-stage checklist).
+The pipeline is currently **a work in progress**. The train/val/test split, the hyperparameter tuning, the training (cross-validation and ensemble) and the evaluation of the baseline 2D-CNN, and the statistical comparison of two models, are in place; the ablation study and the hierarchical-classification experiments are planned but not yet implemented (see [📋 Status](#-status) for a per-stage checklist).
 
 ---
 
@@ -16,6 +16,7 @@ The pipeline is currently **a work in progress**. The train/val/test split, the 
     - [🖼️ Save the figures of a stored study](#️-save-the-figures-of-a-stored-study--save_study_figurespy)
 - [3️⃣ Train the classifier — train_classifier.py](#3️⃣-train-the-classifier--train_classifierpy)
 - [4️⃣ Evaluate the final model — evaluate_classifier.py](#4️⃣-evaluate-the-final-model--evaluate_classifierpy)
+- [5️⃣ Compare two models — compare_models.py](#5️⃣-compare-two-models--compare_modelspy)
 - [🏋️ Training and hyperparameter tuning](#️-training-and-hyperparameter-tuning)
     - [🧱 CNN architecture](#-cnn-architecture--cnn2dpy)
     - [📈 Monitored score](#-monitored-score--ema-of-validation-macro-pr-auc)
@@ -40,7 +41,7 @@ The pipeline is currently **a work in progress**. The train/val/test split, the 
 
 ## 📂 Repository layout
 
-When you clone the repository, the `classification/` folder ships with the split-generation script/notebook, the hyperparameter-tuning script, the `training.ipynb` notebook, and the full `src/` package (model, data, training and tuning code) — together with the final models already trained, the models of their folds, their Optuna studies, their cross-validation and test results (`.csv`) and their figures, but no TensorBoard logs. After running the steps below, see [📁 Final folder layout](#-final-folder-layout) for what ends up in this directory.
+When you clone the repository, the `classification/` folder ships with the split-generation script/notebook, the scripts of steps 2 to 5, the `training.ipynb` and `model_comparison.ipynb` notebooks, and the full `src/` package (model, data, training and tuning code) — together with the final models already trained, the models of their folds, their Optuna studies, their cross-validation and test results (`.csv`) and their figures, but no TensorBoard logs. After running the steps below, see [📁 Final folder layout](#-final-folder-layout) for what ends up in this directory.
 
 ```
 classification/
@@ -51,7 +52,9 @@ classification/
 ├── save_study_figures.py        ← figures of a stored study of step 2 (without training)
 ├── train_classifier.py          ← step 3
 ├── evaluate_classifier.py       ← step 4
+├── compare_models.py            ← step 5
 ├── training.ipynb               ← tables and figures of the results of steps 1 to 4
+├── model_comparison.ipynb       ← tables and figures of the comparison of step 5
 ├── models/
 │   └── <model>_ensemble.pt      ← final model (step 3), e.g. STFT_binary_ensemble.pt
 ├── results/
@@ -88,6 +91,7 @@ classification/
         ├── checkpoint.py        ← save / load trained models (individual or ensemble)
         ├── cv_figures.py        ← figures of the cross-validation and the thresholds
         ├── test_figures.py      ← figures of the evaluation on the test set
+        ├── comparison_figures.py ← figures of the comparison of two models
         ├── paths.py             ← paths of the results of each model
         └── seed.py              ← reproducibility seeding
 ```
@@ -112,6 +116,9 @@ python classification/train_classifier.py -t STFT
 
 # 4. Evaluate the final model on the test set
 python classification/evaluate_classifier.py -t STFT
+
+# 5. Compare two models of the binary task (steps 2 to 4 run with -c binary for both types)
+python classification/compare_models.py -t STFT STFT_no_denoise
 ```
 
 The ablation stages below are not yet implemented. Each one will take the output of the previous one plus `fragments_metadata.csv` and is designed to be runnable independently for ablation purposes.
@@ -126,9 +133,10 @@ The ablation stages below are not yet implemented. Each one will take the output
 | **2** | `hyperparameter_tuning.py` | `splits/splits.csv`, `dataset/dataset/spectrogram/*.tiff` | `results/<model>/tensorboard/optuna/`, `results/<model>/optuna/` (with `-s`) |
 | **3** | `train_classifier.py` | `splits/splits.csv`, `dataset/dataset/spectrogram/*.tiff`, `results/<model>/optuna/<model>.db` | `models/<model>_ensemble.pt`, `results/<model>/cv/`, `results/<model>/models/cv/`, `results/<model>/tensorboard/cv/` |
 | **4** | `evaluate_classifier.py` | `splits/splits.csv`, `dataset/dataset/spectrogram/*.tiff`, `models/<model>_ensemble.pt` | `results/<model>/test/` |
+| **5** | `compare_models.py` | `splits/splits.csv`, `results/<model>/cv/cv_predictions.csv` and `results/<model>/test/test_predictions.csv` of both models | `results/comparison/<model_a>_vs_<model_b>/` |
 | **?** | *(planned)* | — | — |
 
-Only the data-split, hyperparameter-tuning, training and evaluation steps are implemented. The remaining stages of the pipeline are still being defined — see [🧪 Ablation study](#-ablation-study--selection-of-model-architecture) for the current design sketch.
+Only the data-split, hyperparameter-tuning, training, evaluation and comparison steps are implemented. The remaining stages of the pipeline are still being defined — see [🧪 Ablation study](#-ablation-study--selection-of-model-architecture) for the current design sketch.
 
 ---
 
@@ -325,6 +333,52 @@ python classification/evaluate_classifier.py -t STFT -c binary --only-figures   
 
 ---
 
+## 5️⃣ Compare two models — `compare_models.py`
+
+Paired statistical comparison of two models of the binary task (e.g. `STFT_binary` and `STFT_no_denoise_binary`: the same pipeline with and without the transient removal). Both are trained and evaluated with the same splits and seeds, so they predict the same fragments. **Δ = metric of model B − metric of model A**. The fragments of the same patient are not independent, so the resamples and the permutations are of **patients**. Only the stored predictions are read: neither the models nor the images are needed.
+
+| Level | Data | Tests |
+|:------|:-----|:------|
+| Cross-validation, fold level | Metrics of each fold: 5 folds and corrected (without fold 1) | Paired t-test, corrected resampled t-test (Nadeau & Bengio), exact Wilcoxon signed-rank test (with 5 folds, p ≥ 0.0625) and Bayesian correlated t-test (ROPE ±0.01) |
+| Cross-validation, fragment level | Validation predictions of every fold (metric = mean of the folds) | Paired bootstrap of the patients within each fold (95 % CI of Δ and of each model), permutation test (predictions of the two models swapped in a random half of the patients; Holm correction) and McNemar test (exact and clustered by patient) |
+| Test | Predictions of the ensembles | Same as the fragment level, and DeLong test of the ROC-AUC |
+
+Metrics: PR-AUC (primary), ROC-AUC, and precision, recall, F1, balanced accuracy, MCC and recall of each type of adventitious sound, with the default and the optimized thresholds of each fold (cross-validation) or with the thresholds of the ensemble (test). 2000 bootstrap resamples and 2000 permutations (seed 42).
+
+| Argument | Description |
+|:---------|:------------|
+| `-t`, `--types` | RTFs of models A (reference) and B (required), e.g. `STFT STFT_no_denoise` |
+| `--only-figures` | Only save the figures, from the `.csv` files of `results/comparison/<model_a>_vs_<model_b>/` |
+
+**Requires:** `classification/splits/splits.csv` (step 1), and `results/<model>/cv/cv_predictions.csv` (step 3) and `results/<model>/test/test_predictions.csv` (step 4) of both models.
+
+**Generates:**
+```
+classification/results/comparison/<model_a>_vs_<model_b>/
+├── cv_folds.csv               # metrics of each fold and model, and Δ
+├── cv_tests.csv               # fold-level tests
+├── validation_tests.csv       # fragment level (cross-validation): metrics, Δ, CIs and p-values
+├── validation_bootstrap.csv   # bootstrap resamples of Δ
+├── validation_mcnemar.csv     # McNemar tests
+├── test_tests.csv             # same as validation_*, on the test set (+ DeLong)
+├── test_bootstrap.csv
+├── test_mcnemar.csv
+└── figures/
+    └── {fold_metrics, posteriors, significance, differences, bootstrap, pr_curves}.{png, svg, html}
+```
+
+**Run:**
+```bash
+python classification/compare_models.py -t STFT STFT_no_denoise                  # full comparison (< 1 min)
+python classification/compare_models.py -t STFT STFT_no_denoise --only-figures   # figures only
+```
+
+> - Only the binary task is supported.
+> - The optimized thresholds of the cross-validation are fitted to the same fold: their metrics are optimistic for both models.
+> - Existing results of the same comparison are **overwritten**.
+
+---
+
 ## 🏋️ Training and hyperparameter tuning
 
 The `src/` package implements the model, data pipeline, and training/tuning logic shared by every stage of the ablation study below — only the input representation, backbone, fusion strategy, or classifier head changes between stages; the training loop, metrics, and tuning procedure stay the same.
@@ -350,6 +404,7 @@ The `src/` package implements the model, data pipeline, and training/tuning logi
 | `utils` | `checkpoint.py` | `save_model()` / `load_model()`: each `.pt` contains the architecture (`config`), the labels (`class_to_idx`), the weights and the thresholds, so the model is rebuilt from the file alone |
 | `utils` | `cv_figures.py` | Figures of `train_classifier.py` |
 | `utils` | `test_figures.py` | Figures of `evaluate_classifier.py` |
+| `utils` | `comparison_figures.py` | Figures of `compare_models.py` |
 | `utils` | `paths.py` | Paths of the results of each model (`classification/results/<model>/…`), shared by all the scripts |
 | `utils` | `seed.py` | Fixes all random seeds for reproducibility |
 
@@ -658,7 +713,7 @@ The hierarchical formulation leverages the binary `category` field already prese
 
 ## 📁 Final folder layout
 
-After running the four steps, the relevant outputs are (compare with [📂 Repository layout](#-repository-layout) to see what ships with the repo vs. what the pipeline produces):
+After running the five steps, the relevant outputs are (compare with [📂 Repository layout](#-repository-layout) to see what ships with the repo vs. what the pipeline produces):
 
 ```
 classification/
@@ -667,33 +722,39 @@ classification/
 ├── models/                 ← step 3 (train_classifier.py)
 │   └── <model>_ensemble.pt        # final model
 └── results/
-    └── <model>/            # e.g. STFT, STFT_binary
-        ├── optuna/                    ← step 2 (hyperparameter_tuning.py -s)
-        │   ├── <model>.db             # Optuna study
-        │   └── figures/               # Optuna figures (.png, .svg, .html)
-        ├── cv/                        ← step 3 (train_classifier.py)
-        │   ├── cv_history.csv         # per-fold, per-epoch metrics
-        │   ├── cv_results.csv         # per-fold final validation metrics
-        │   ├── cv_predictions.csv     # validation probabilities and predictions of each fragment
-        │   ├── cv_thresholds.csv      # optimized thresholds, temperature, and metrics before and after
-        │   ├── cv_summary.csv         # mean and std of the metrics: 5 folds and corrected (without fold 1)
-        │   └── figures/               # cross-validation figures (.png, .svg, .html)
-        ├── models/                    ← step 3 (train_classifier.py)
-        │   └── cv/
-        │       └── <model>_fold_{1..5}.pt   # model of each fold
-        ├── test/                      ← step 4 (evaluate_classifier.py)
-        │   ├── test_metrics.csv       # metrics and their confidence intervals
-        │   ├── test_class_metrics.csv # metrics of each class
-        │   ├── test_predictions.csv   # scores and prediction of each fragment
-        │   └── figures/               # test figures (.png, .svg, .html)
-        └── tensorboard/               # TensorBoard event files (always written)
-            ├── optuna/
-            │   └── trial_<n>/         ← step 2: one run per trial, curves + hyperparameters
-            └── cv/
-                └── fold_<k>/          ← step 3: one run per CV fold
+    ├── <model>/            # e.g. STFT, STFT_binary
+    │   ├── optuna/                    ← step 2 (hyperparameter_tuning.py -s)
+    │   │   ├── <model>.db             # Optuna study
+    │   │   └── figures/               # Optuna figures (.png, .svg, .html)
+    │   ├── cv/                        ← step 3 (train_classifier.py)
+    │   │   ├── cv_history.csv         # per-fold, per-epoch metrics
+    │   │   ├── cv_results.csv         # per-fold final validation metrics
+    │   │   ├── cv_predictions.csv     # validation probabilities and predictions of each fragment
+    │   │   ├── cv_thresholds.csv      # optimized thresholds, temperature, and metrics before and after
+    │   │   ├── cv_summary.csv         # mean and std of the metrics: 5 folds and corrected (without fold 1)
+    │   │   └── figures/               # cross-validation figures (.png, .svg, .html)
+    │   ├── models/                    ← step 3 (train_classifier.py)
+    │   │   └── cv/
+    │   │       └── <model>_fold_{1..5}.pt   # model of each fold
+    │   ├── test/                      ← step 4 (evaluate_classifier.py)
+    │   │   ├── test_metrics.csv       # metrics and their confidence intervals
+    │   │   ├── test_class_metrics.csv # metrics of each class
+    │   │   ├── test_predictions.csv   # scores and prediction of each fragment
+    │   │   └── figures/               # test figures (.png, .svg, .html)
+    │   └── tensorboard/               # TensorBoard event files (always written)
+    │       ├── optuna/
+    │       │   └── trial_<n>/         ← step 2: one run per trial, curves + hyperparameters
+    │       └── cv/
+    │           └── fold_<k>/          ← step 3: one run per CV fold
+    └── comparison/
+        └── <model_a>_vs_<model_b>/    ← step 5 (compare_models.py), e.g. STFT_binary_vs_STFT_no_denoise_binary
+            ├── cv_*.csv               # fold-level metrics and tests
+            ├── validation_*.csv       # fragment-level tests of the cross-validation
+            ├── test_*.csv             # tests of the test set
+            └── figures/               # comparison figures (.png, .svg, .html)
 ```
 
-`splits.csv` is fold `-1` for the held-out test set and `1`–`5` for the train/val cross-validation folds (see [step 1](#1️⃣-build-patient-level-data-splits--get_splitspy)). All the results of a model are in its own folder, `results/<model>/`, named after its Optuna study: the RTF type (e.g. `STFT`), with a `_binary` suffix for the binary task (e.g. `STFT_binary`). The paths are defined in `src/utils/paths.py`. Only the final models (`models/`), and the Optuna studies (`.db`), the `.csv` files of `cv/` and `test/`, and the figures of `results/` are versioned; the rest is not.
+`splits.csv` is fold `-1` for the held-out test set and `1`–`5` for the train/val cross-validation folds (see [step 1](#1️⃣-build-patient-level-data-splits--get_splitspy)). All the results of a model are in its own folder, `results/<model>/`, named after its Optuna study: the RTF type (e.g. `STFT`), with a `_binary` suffix for the binary task (e.g. `STFT_binary`). The paths are defined in `src/utils/paths.py`. Only the final models (`models/`), and the Optuna studies (`.db`), the `.csv` files of `cv/` and `test/`, and the figures of `results/<model>/` are versioned; the rest (including `results/comparison/`) is not.
 
 ---
 
@@ -707,6 +768,10 @@ Interactive counterpart to [`get_splits.py`](#1️⃣-build-patient-level-data-s
 
 Tables and figures of the results of one model, chosen with `RTF` and `TASK` (e.g. `STFT_binary`): data splits, hyperparameter tuning, cross-validation, evaluation on the test set, and error analysis by type of sound and by patient. It only reads the files of `results/<model>/` (it does not train or save anything) and uses the same figure functions as the scripts. Requires the results of steps 1 to 4.
 
+### [model_comparison.ipynb](model_comparison.ipynb) — Comparison of two models
+
+Tables and figures of [step 5](#5️⃣-compare-two-models--compare_modelspy) for two models, chosen with `TYPES` (e.g. `["STFT", "STFT_no_denoise"]`): fold-level tests and posteriors of the Bayesian test, bootstrap, permutation and McNemar tests of the cross-validation and of the test set, Precision-Recall curves, and a summary (metrics of both models with the significance of Δ, differences and bootstrap distribution of Δ PR-AUC). It explains the formula of each test. It only reads the files of `results/comparison/<model_a>_vs_<model_b>/` and the test predictions of both models. Requires the results of step 5.
+
 ---
 
 ## 📋 Status
@@ -719,7 +784,8 @@ This folder is a **work in progress**. The checklist below tracks the pipeline s
 - [x] **Step 2 — Hyperparameter tuning** (`hyperparameter_tuning.py`)
 - [x] **Step 3 — Training** (`train_classifier.py`): cross-validation, decision thresholds and ensemble
 - [x] **Step 4 — Evaluation on the test set** (`evaluate_classifier.py`)
-- [ ] **Step 5 — Ablation study**
+- [x] **Step 5 — Statistical comparison of two models** (`compare_models.py` + `model_comparison.ipynb`)
+- [ ] **Step 6 — Ablation study**
 
 **Ablation study — per stage:**
 
