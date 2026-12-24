@@ -17,6 +17,10 @@ classification/results/{model}/
     models/cv/                    Model of each fold: {model}_fold_{k}.pt
     test/                         Evaluation of the final model: .csv files and figures/
 
+Statistical comparison of two models (compare_models.py):
+
+classification/results/comparison/{model_a}_vs_{model_b}/   .csv files and figures/
+
 The Optuna study has the same name as the model (e.g., "STFT" or "STFT_binary").
 The paths are relative to the root of the project.
 """
@@ -63,6 +67,13 @@ def get_test_path(model_name: str) -> Path:
     Folder of the evaluation of the final model on the test set
     """
     return RESULTS_PATH / model_name / "test"
+
+
+def get_comparison_path(model_a: str, model_b: str) -> Path:
+    """
+    Folder of the statistical comparison of two models
+    """
+    return RESULTS_PATH / "comparison" / f"{model_a}_vs_{model_b}"
 
 
 def get_fold_model_path(model_name: str, fold: int) -> Path:

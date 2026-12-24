@@ -144,6 +144,15 @@ EILO-BioAcoustics-Analysis/
 
 ## 📝 Changelog
 
+- **v3.2.1**
+    - Model `STFT_no_denoise_binary` trained (cross-validation and ensemble) and evaluated on the test set; `classification/training.ipynb` executed with it.
+    - New script `classification/compare_models.py`: paired statistical comparison of two models of the binary task (`-t STFT STFT_no_denoise`), from their validation and test predictions. Δ = model B − model A; the resamples and permutations are of patients. Option `--only-figures`. Results in `classification/results/comparison/<model_a>_vs_<model_b>/`.
+        - Cross-validation, fold level: paired t-test, corrected resampled t-test (Nadeau & Bengio), exact Wilcoxon signed-rank test and Bayesian correlated t-test (ROPE ±0.01), with the 5 folds and without fold 1.
+        - Cross-validation (validation predictions of every fold) and test: paired bootstrap of the patients (confidence intervals of Δ and of each model), permutation test with Holm correction, and McNemar test (exact and clustered by patient). Test: also DeLong test of the ROC-AUC.
+        - `classification/src/utils/comparison_figures.py`: figures of the comparison (metrics of each fold, posteriors of the Bayesian test, bars with the significance of the metrics, differences, bootstrap distribution and Precision-Recall curves).
+        - `classification/src/utils/paths.py`: `get_comparison_path()`.
+    - New notebook `classification/model_comparison.ipynb`: tables and figures of the comparison.
+
 - **v3.2.0**
     - New variant of the input without the transient (click) removal, to measure its effect on the classification:
         - `dataset/pre_process_fragments.py`: option `--no-denoise`, which skips `remove_noise()` and saves the fragments in `dataset/dataset/preprocessed_no_denoise/`. Without it, the pre-processing is unchanged.
