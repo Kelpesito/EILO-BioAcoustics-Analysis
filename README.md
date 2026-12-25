@@ -136,13 +136,21 @@ EILO-BioAcoustics-Analysis/
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `dataset/`             | Data preparation pipeline: ingestion of SPRSound, metadata curation, quality filtering, fragment extraction, RTFs, label and duration filtering, and exploratory notebooks. See [dataset/README.md](dataset/README.md) for the full pipeline description. |
 | `denoising/`           | Development of the transient (click) removal filter used in the fragment pre-processing: algorithm development notebooks, interactive summary figures and evaluation of the algorithm with artificially inserted artifacts, and the plan of the optimization of its parameters. Not yet ported to the dataset pipeline. See [denoising/README.md](denoising/README.md) for the full pipeline description. |
-| `classification/`      | Respiratory sound classification pipeline (work in progress): patient-level data splits, training and hyperparameter tuning (Optuna) of a baseline 2D-CNN, evaluation on the test set, statistical comparison of two models, and a planned ablation study for model-architecture selection. See [classification/README.md](classification/README.md) for the full pipeline description. |
+| `classification/`      | Respiratory sound classification pipeline (work in progress): patient-level data splits, training and hyperparameter tuning (Optuna) of a baseline 2D-CNN, evaluation on the test set, statistical comparison of two models, explainability (Grad-CAM and occlusion), and a planned ablation study for model-architecture selection. See [classification/README.md](classification/README.md) for the full pipeline description. |
 | `ICBHI/`               | Auxiliary analysis on the ICBHI 2017 Challenge dataset: extracts per-cycle fragments and studies respiratory-cycle duration distributions in a pediatric population, as a sanity check for whether SPRSound's fragments need duration-based filtering. Not part of the main dataset/classification pipeline. See [ICBHI/README.md](ICBHI/README.md) for the full description. |
 | `README.md`            | This file.                                                                                                                |
 
 ---
 
 ## 📝 Changelog
+
+- **v3.2.3**
+    - New notebook `classification/explainability.ipynb`: explainability of a model of the binary task with Grad-CAM and occlusion, on the test set (ensemble) or the validation set (model of each fold). Examples of each type of sound and outcome, profiles by frequency and time of each type of sound, correct vs missed adventitious sounds, sanity check with a randomized model, and attention on the transients of the models with and without the transient removal.
+    - New package `classification/src/explainability/`:
+        - `attribution.py`: `grad_cam()` (last convolution of a convolutional block, before its MaxPool; in an ensemble, sum of the maps of its models), `occlusion()` (bands of frequencies or of times replaced by 0, the value of `FreqMask` / `TimeMask`) and `cam_profiles()`.
+        - `data.py`: time and frequency axes of the images, loading of models and images, and `apply_by_model()` (each fragment explained with the model not trained with it).
+    - New `classification/src/utils/explainability_figures.py`: figures of the notebook.
+    - `README.md` and `classification/README.md`: documentation of the explainability.
 
 - **v3.2.2**
     - Documentation of the statistical comparison of two models (v3.2.1):

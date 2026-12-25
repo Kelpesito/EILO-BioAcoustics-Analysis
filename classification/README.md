@@ -41,7 +41,7 @@ The pipeline is currently **a work in progress**. The train/val/test split, the 
 
 ## 📂 Repository layout
 
-When you clone the repository, the `classification/` folder ships with the split-generation script/notebook, the scripts of steps 2 to 5, the `training.ipynb` and `model_comparison.ipynb` notebooks, and the full `src/` package (model, data, training and tuning code) — together with the final models already trained, the models of their folds, their Optuna studies, their cross-validation and test results (`.csv`) and their figures, but no TensorBoard logs. After running the steps below, see [📁 Final folder layout](#-final-folder-layout) for what ends up in this directory.
+When you clone the repository, the `classification/` folder ships with the split-generation script/notebook, the scripts of steps 2 to 5, the `training.ipynb`, `model_comparison.ipynb` and `explainability.ipynb` notebooks, and the full `src/` package (model, data, training, tuning and explainability code) — together with the final models already trained, the models of their folds, their Optuna studies, their cross-validation and test results (`.csv`) and their figures, but no TensorBoard logs. After running the steps below, see [📁 Final folder layout](#-final-folder-layout) for what ends up in this directory.
 
 ```
 classification/
@@ -55,6 +55,7 @@ classification/
 ├── compare_models.py            ← step 5
 ├── training.ipynb               ← tables and figures of the results of steps 1 to 4
 ├── model_comparison.ipynb       ← tables and figures of the comparison of step 5
+├── explainability.ipynb         ← explainability of a model (Grad-CAM and occlusion)
 ├── models/
 │   └── <model>_ensemble.pt      ← final model (step 3), e.g. STFT_binary_ensemble.pt
 ├── results/
@@ -84,6 +85,9 @@ classification/
     │   └── summary.py           ← mean and std of the metrics over the folds (all and corrected)
     ├── tuning/
     │   └── tune.py              ← Optuna hyperparameter search (model + training params)
+    ├── explainability/
+    │   ├── attribution.py       ← Grad-CAM and occlusion of the binary classifiers and ensembles
+    │   └── data.py              ← models, images and time/frequency axes for the explainability
     └── utils/
         ├── build_loss.py        ← loss factory (cross-entropy / focal, multiclass / binary)
         ├── build_optimizer.py   ← optimizer factory (Adam / AdamW / SGD)
@@ -92,6 +96,7 @@ classification/
         ├── cv_figures.py        ← figures of the cross-validation and the thresholds
         ├── test_figures.py      ← figures of the evaluation on the test set
         ├── comparison_figures.py ← figures of the comparison of two models
+        ├── explainability_figures.py ← figures of the explainability
         ├── paths.py             ← paths of the results of each model
         └── seed.py              ← reproducibility seeding
 ```
@@ -400,11 +405,14 @@ The `src/` package implements the model, data pipeline, and training/tuning logi
 | `training` | `calibration.py` | `fit_temperature()`: [temperature scaling](#-final-model--ensemblepy) of the models of the ensemble |
 | `training` | `summary.py` | `summarize_folds()`: mean and std of the metrics, with all the folds and corrected (without `TUNING_FOLD = 1`) |
 | `tuning` | `tune.py` | Optuna hyperparameter search (`tune()`); see below |
+| `explainability` | `attribution.py` | Explainability of the binary classifiers and ensembles, from the score $s$ (distance to the decision threshold in the logit domain): `grad_cam()` (activation of the last convolution of a convolutional block, before its MaxPool; in an ensemble, sum of the maps of its models), `occlusion()` (drop of $s$ when a band of frequencies or of times is replaced by 0, the value of `FreqMask` / `TimeMask`) and `cam_profiles()` |
+| `explainability` | `data.py` | `image_axes()` (time and frequency of the pixels; the STFT constants must match `dataset/src/calculate_rtf.py`), `get_model()`, `load_images()` and `apply_by_model()` (each fragment explained with the model not trained with it: ensemble for the test set, model of its fold for the validation) |
 | `utils` | `build_loss.py` / `build_optimizer.py` / `build_scheduler.py` | Factories building the loss (CE / focal; binary versions with `binary=True`), optimizer (Adam / AdamW / SGD), and LR scheduler (`ReduceLROnPlateau` by default, or `lwu_ca`) from a plain hyperparameter dict |
 | `utils` | `checkpoint.py` | `save_model()` / `load_model()`: each `.pt` contains the architecture (`config`), the labels (`class_to_idx`), the weights and the thresholds, so the model is rebuilt from the file alone |
 | `utils` | `cv_figures.py` | Figures of `train_classifier.py` |
 | `utils` | `test_figures.py` | Figures of `evaluate_classifier.py` |
 | `utils` | `comparison_figures.py` | Figures of `compare_models.py` |
+| `utils` | `explainability_figures.py` | Figures of `explainability.ipynb` |
 | `utils` | `paths.py` | Paths of the results of each model (`classification/results/<model>/…`), shared by all the scripts |
 | `utils` | `seed.py` | Fixes all random seeds for reproducibility |
 
@@ -771,6 +779,18 @@ Tables and figures of the results of one model, chosen with `RTF` and `TASK` (e.
 ### [model_comparison.ipynb](model_comparison.ipynb) — Comparison of two models
 
 Tables and figures of [step 5](#5️⃣-compare-two-models--compare_modelspy) for two models, chosen with `TYPES` (e.g. `["STFT", "STFT_no_denoise"]`): fold-level tests and posteriors of the Bayesian test, bootstrap, permutation and McNemar tests of the cross-validation and of the test set, Precision-Recall curves, and a summary (metrics of both models with the significance of Δ, differences and bootstrap distribution of Δ PR-AUC). It explains the formula of each test. It only reads the files of `results/comparison/<model_a>_vs_<model_b>/` and the test predictions of both models. Requires the results of step 5.
+
+### [explainability.ipynb](explainability.ipynb) — Explainability of a model
+
+Which regions of the input spectrogram drive the decisions of a model of the binary task, chosen with `RTF`, on the test set (ensemble) or on the validation set (model of each fold), selected with `SET`. Two methods: **Grad-CAM** (where the last convolutional layer finds evidence of each class) and **occlusion** (drop of the score when a band of frequencies or of times is hidden). Sections:
+
+1. Check that the local images are the ones of the model (the probabilities must match the stored ones).
+2. Examples of each type of sound and outcome (TP, FN, TN, FP): Grad-CAM maps of evidence of `Adventitious` and of `Normal`, and occlusion by frequency and by time.
+3. By type of sound: mean maps, frequency profiles of the spectrum and of the attention, time profiles, occlusion by frequency, and correct vs missed adventitious sounds.
+4. Sanity check: maps of the trained model vs a model with random weights (Adebayo et al., 2018).
+5. Transients: the models with and without the transient removal (`TYPES`) on the fragments where the removal takes away the most energy, with the attention on the transient pixels relative to their area.
+
+It loads the models and the images, and computes the maps on the CPU (a few minutes); nothing is saved. Requires the results of steps 3 and 4 and the spectrograms used to train the models (`dataset/dataset/spectrogram*/`; otherwise, run `python dataset/get_rtf.py -t <type>` again).
 
 ---
 
