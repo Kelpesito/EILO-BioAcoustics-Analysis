@@ -24,6 +24,7 @@ The pipeline is implemented as **7 ordered, independent scripts** that build on 
     - [▶️ How to run](#-how-to-run)
     - [visualization_signal.ipynb — Raw record + preprocessing](#visualization_signalipynb--raw-record--preprocessing)
     - [visualization_fragment.ipynb — Single fragment + STFT](#visualization_fragmentipynb--single-fragment--stft)
+    - [visualization_db.ipynb — dB representations of the STFT](#visualization_dbipynb--db-representations-of-the-stft)
     - [EDA.ipynb — Exploratory Data Analysis](#edaipynb--exploratory-data-analysis)
         - [📝 Results](#-results)
     - [EDA_filtered.ipynb — Exploratory Data Analysis (crackle-filtered)](#eda_filteredipynb--exploratory-data-analysis-crackle-filtered)
@@ -33,7 +34,7 @@ The pipeline is implemented as **7 ordered, independent scripts** that build on 
 
 ## 📂 Repository layout
 
-When you clone the repository, the `dataset/` folder ships with the pipeline scripts and four exploratory notebooks — but no data. After running the full pipeline, see [📂 Final folder layout](#-final-folder-layout) for what ends up in this directory.
+When you clone the repository, the `dataset/` folder ships with the pipeline scripts and five exploratory notebooks — but no data. After running the full pipeline, see [📂 Final folder layout](#-final-folder-layout) for what ends up in this directory.
 
 ```
 dataset/
@@ -52,7 +53,8 @@ dataset/
 ├── EDA.ipynb                    ← exploratory analysis of fragments_metadata.csv
 ├── EDA_filtered.ipynb           ← exploratory analysis of fragments_metadata_filtered.csv
 ├── visualization_signal.ipynb   ← raw record + preprocessing visualization
-└── visualization_fragment.ipynb ← single-fragment pre-processing + STFT visualization
+├── visualization_fragment.ipynb ← single-fragment pre-processing + STFT visualization
+└── visualization_db.ipynb       ← comparison of dB representations of the STFT (input of STFT_dB)
 ```
 
 The development of the transient removal filter lives in [`denoising/`](../denoising/) (see the [🧹 Denoising README](../denoising/README.md)).
@@ -90,7 +92,7 @@ The resulting `dataset/dataset/spectrogram/*.tiff` files together with `dataset/
 | **3/7** | `get_poor_quality_records.py` | `full_dataset/`, `metadata.csv` | `good_quality/`, `poor_quality/` |
 | **4/7** | `get_fragments.py` | `good_quality/` | `dataset/audio/`, `fragments_metadata.csv` |
 | **5/7** | `pre_process_fragments.py` | `dataset/audio/` | `dataset/preprocessed/` |
-| **6/7** | `get_rtf.py` | `dataset/preprocessed/` | `dataset/{spectrogram,scalogram,wsst}/*.tiff` |
+| **6/7** | `get_rtf.py` | `dataset/preprocessed/` | `dataset/{spectrogram,spectrogram_dB,scalogram,wsst}/*.tiff` |
 | **7/7** | `filter_dataset.py` | `fragments_metadata.csv` | `fragments_metadata_filtered.csv` |
 
 Each step depends on the outputs of the previous ones, so they must be run in order. Step 7 is a fork rather than a continuation: it does not feed steps 5 and 6, it filters the same `fragments_metadata.csv` that step 4 produces, in parallel to them.
@@ -240,13 +242,20 @@ The full description of the algorithm (features, rules, parameters and limitatio
 
 **Run:**
 ```bash
-python dataset/pre_process_fragments.py
+python dataset/pre_process_fragments.py               # with the transient removal
+python dataset/pre_process_fragments.py --no-denoise  # without it (input of STFT_no_denoise)
 ```
+
+| Argument | Description |
+|:---------|:------------|
+| `--no-denoise` | Skip the transient removal (1), to measure its effect on the classification. The fragments are saved in `preprocessed_no_denoise/` |
 
 **Generates:**
 ```
 dataset/dataset/
-└── preprocessed/       # pre-processed fragments (2 s, z-score, 32-bit float)
+├── preprocessed/             # pre-processed fragments (2 s, z-score, 32-bit float)
+│   └── {id}.wav
+└── preprocessed_no_denoise/  # the same without the transient removal (--no-denoise)
     └── {id}.wav
 ```
 
@@ -260,11 +269,13 @@ For each pre-processed fragment (step 5), this step computes a **time–frequenc
 
 **Available RTFs:**
 
-| RTF | Status | Library | Description |
-|:----|:------:|:--------|:------------|
-| `STFT` | ✅ implemented | `scipy.signal.ShortTimeFFT` | Log-frequency, dB-scale spectrogram (see config below) |
-| `SCALOGRAM` | 🟡 planned |  |  |
-| `WSST` | 🟡 planned |  |  |
+| RTF | Status | Library | Input (step 5) | Description |
+|:----|:------:|:--------|:---------------|:------------|
+| `STFT` | ✅ implemented | `scipy.signal.ShortTimeFFT` | `preprocessed/` | Spectrogram with linear frequency and linear amplitude, custom colormap (see config below) |
+| `STFT_no_denoise` | ✅ implemented | `scipy.signal.ShortTimeFFT` | `preprocessed_no_denoise/` | `STFT` without the transient removal |
+| `STFT_dB` | ✅ implemented | `scipy.signal.ShortTimeFFT` | `preprocessed/` | Spectrogram with linear frequency and log (dB) amplitude, gamma correction and custom colormap for dB (see config below) |
+| `SCALOGRAM` | 🟡 planned |  |  |  |
+| `WSST` | 🟡 planned |  |  |  |
 
 > All RTFs share the same output contract: 224×224 float32 array written as `.tiff`. 
 
@@ -278,15 +289,32 @@ For each pre-processed fragment (step 5), this step computes a **time–frequenc
 | Hop size | **10 samples** |
 | FFT length | **2048** points |
 | Frequency range | **50–1050 Hz** (cropped) |
-| Frequency scale | **Logarithmic** (`np.geomspace`) |
-| Amplitude scale | **Decibels** (`10·log10`), normalized so the spectrogram's peak is **0 dB** before conversion |
+| Frequency scale | **Linear** |
+| Amplitude scale | `STFT`: **linear** PSD normalized to its maximum, $x = P/P_{max} \in [0, 1]$. `STFT_dB`: **decibels** relative to the maximum, with a floor of −70 dB (`EPS` = 1e-7), mapped linearly to $x \in [0, 1]$ |
+| Gamma correction | `STFT_dB`: $x^{\gamma}$ with $\gamma$ = `GAMMA_DB` = **1.5** |
+| Colormap | One channel of a **custom colormap** (`COLORMAP`, 64 colors, white → green → yellow → red → black), **1 = no energy** (see below) |
 | Output size | **224 × 224** pixels (resized, vertically flipped) |
 
-> The spectrogram is normalized to its own maximum (`spectrogram / spectrogram.max()`) before the dB conversion, so amplitude is expressed relative to each fragment's peak energy rather than on an absolute scale. 
+> The spectrogram is normalized to its own maximum (`spectrogram / spectrogram.max()`), so amplitude is expressed relative to each fragment's peak energy rather than on an absolute scale.
+
+**Custom colormap (one channel).** The CNN receives one channel: the position along the colormap, measured as the CIELAB arc length $t \in [0, 1]$ from the first color (white) to the last one (black):
+
+- **`STFT`** (`COLORMAP_1CH`): the 64 colors are equally spaced in $x$, and the channel is
+
+$$\textbf{STFT:}\quad v = (1 - t(x))^3$$
+
+  The cube is an implicit gamma correction that compresses the dynamic range of the linear amplitude (most pixels are far below the maximum): the channel spans roughly the top 20 dB.
+- **`STFT_dB`** (custom colormap for dB): the same colors, each one placed at its arc length (**perceptually uniform**: the same CIELAB distance per dB), and without the implicit gamma, since the dB scale is already compressed. The channel is then
+
+$$\textbf{STFT\_dB:}\quad v = 1 - x^{\gamma}$$
+
+> The images are normalized per image (z-score) in [classification](../classification/README.md), so any affine change of the values (scale, offset, inversion) does not change the input of the CNN: only the floor, the gamma and the shape of the colormap do. The variants of the dB representation (floor, gamma and colormap) are compared in [visualization_db.ipynb](#visualization_dbipynb--db-representations-of-the-stft). 
 
 **Run (one RTF at a time):**
 ```bash
 python dataset/get_rtf.py -t STFT
+python dataset/get_rtf.py -t STFT_no_denoise   # requires pre_process_fragments.py --no-denoise
+python dataset/get_rtf.py -t STFT_dB
 # python dataset/get_rtf.py -t SCALOGRAM   # once implemented
 # python dataset/get_rtf.py -t WSST        # once implemented
 ```
@@ -294,7 +322,11 @@ python dataset/get_rtf.py -t STFT
 **Generates:**
 ```
 dataset/dataset/
-├── spectrogram/        # STFT
+├── spectrogram/              # STFT
+│   └── {id}.tiff
+├── spectrogram_no_denoise/   # STFT_no_denoise
+│   └── {id}.tiff
+├── spectrogram_dB/           # STFT_dB
 │   └── {id}.tiff
 ├── scalogram/          # CWT (planned)
 │   └── {id}.tiff
@@ -305,7 +337,7 @@ dataset/dataset/
 > Fragments are processed in parallel with `multiprocessing` (one worker process per CPU core), since each fragment is independent and the cost is dominated by the RTF computation.
 
 > The `-t` flag selects the representation.
-> New RTFs can be added by implementing a `calculate_<name>(signal, fs)` function in `src/calculate_rtf.py` and registering it in the `CALCULATE_RTF` dict.
+> New RTFs can be added by implementing a `calculate_<name>(signal, fs)` function in `src/calculate_rtf.py` and registering it in the `CALCULATE_RTF` dict. In `get_rtf.py`, each type has its output folder (`PATHS`) and its input folder and function (`SOURCES`: e.g. `STFT_no_denoise` is the `STFT` function on `preprocessed_no_denoise/`).
 > The rest of the pipeline (folder creation, `.tiff` export, resize) is handled generically.
 
 ---
@@ -365,7 +397,10 @@ dataset/
 ├── dataset/               ← steps 4, 5 & 6
 │   ├── audio/             # filtered, resampled fragments
 │   ├── preprocessed/      # pre-processed fragments (transient removal, 2 s, z-score)
+│   ├── preprocessed_no_denoise/  # the same without the transient removal (--no-denoise)
 │   ├── spectrogram/       # 224×224 STFT .tiff images
+│   ├── spectrogram_no_denoise/   # 224×224 STFT_no_denoise .tiff images
+│   ├── spectrogram_dB/    # 224×224 STFT_dB .tiff images
 │   ├── scalogram/         # 224×224 CWT .tiff images (planned)
 │   └── wsst/              # 224×224 WSST .tiff images (planned)
 ├── metadata.csv                    ← step 2
@@ -377,7 +412,7 @@ dataset/
 
 ## 📓 Notebooks
 
-The dataset ships with four exploratory / visualization notebooks alongside the pipeline scripts (see [📂 Repository layout](#-repository-layout)). They are **read-only documentation and exploration** — running them does not modify the pipeline outputs. 
+The dataset ships with five exploratory / visualization notebooks alongside the pipeline scripts (see [📂 Repository layout](#-repository-layout)). They are **read-only documentation and exploration** — running them does not modify the pipeline outputs. 
 
 ### ▶️ How to run
 
@@ -390,6 +425,14 @@ Visualizes one full record end-to-end: loads a `.wav` and its companion `.json` 
 ### [visualization_fragment.ipynb](visualization_fragment.ipynb) — Single fragment + STFT
 
 Visualizes a single fragment from `dataset/audio/` through the whole `pre_process` of step 5: plots the raw waveform, the [transient removal](#5️⃣-pre-process-the-fragments--pre_process_fragmentspy) (original vs. filtered signal, removed component and the band-by-band SWT decomposition with envelopes, thresholds and gains), the duration normalization (cyclic padding with its crossfades and a zoom on a junction: the two copies, their crossfade and the step that plain tiling would leave; or most-energetic window) and standardization, and finally the STFT spectrogram that the pipeline writes to `spectrogram/<id>.tiff`, both as an interactive heatmap and as the final 224×224 preview. It imports the code of the pipeline (`pre_process_fragments.py`, `src/remove_noise.py` and `src/calculate_rtf.py`) instead of copying it, and checks that its pre-processed signal is identical to the output of `pre_process`.
+
+### [visualization_db.ipynb](visualization_db.ipynb) — dB representations of the STFT
+
+Compares variants of the dB representation of the STFT of step 6, to choose the input of `STFT_dB`. It reads the pre-processed fragments (`dataset/preprocessed/`) of the training/validation folds of the classification only (`fold != -1` in `classification/splits/splits.csv`): the test set is not used to choose the input. A function builds every variant from the levels $L = 10\log_{10}(P/P_{max})$: linear or dB amplitude, floor of the dB scale (fixed, or per image as a percentile of its levels), gamma correction and colormap (none, the custom colormap of `STFT` or the custom colormap for dB), and it checks that it gives the same images as `get_rtf.py -t STFT` and `-t STFT_dB`. Sections:
+
+- **Distribution of the levels**: histogram by label, percentiles per image, fraction of pixels below each floor and spectral profile.
+- **Floor**, **gamma correction** (with the transfer curves level → intensity) and **colormap** (RGB and one channel): images of example fragments of each label.
+- **Comparison of candidates** (`CANDIDATES`): images, statistics per image (fraction of empty and saturated pixels, standard deviation, entropy, separation between `Normal` and `Adventitious` of the spectral profile), histogram of the input of the CNN (z-score per image) and spectral profile by category.
 
 ### [EDA.ipynb](EDA.ipynb) — Exploratory Data Analysis
 

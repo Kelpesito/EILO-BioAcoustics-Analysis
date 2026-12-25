@@ -124,6 +124,7 @@ python classification/evaluate_classifier.py -t STFT
 
 # 5. Compare two models of the binary task (steps 2 to 4 run with -c binary for both types)
 python classification/compare_models.py -t STFT STFT_no_denoise
+python classification/compare_models.py -t STFT STFT_dB
 ```
 
 The ablation stages below are not yet implemented. Each one will take the output of the previous one plus `fragments_metadata.csv` and is designed to be runnable independently for ablation purposes.
@@ -187,7 +188,7 @@ The classification task (`-c`) selects the labels and the model:
 
 | Argument | Description |
 |:---------|:------------|
-| `-t`, `--type` | RTF used as input of the model (required). Available: `STFT` (reads `dataset/dataset/spectrogram/`) |
+| `-t`, `--type` | RTF used as input of the model (required), from step 6 of the [dataset pipeline](../dataset/README.md#6️⃣-compute-timefrequency-representations--get_rtfpy). Available: `STFT` (reads `dataset/dataset/spectrogram/`), `STFT_no_denoise` (`spectrogram_no_denoise/`: without the transient removal) and `STFT_dB` (`spectrogram_dB/`: log amplitude) |
 | `-c`, `--classification` | Classification task: `multiclass` (default) or `binary` |
 | `-s`, `--save` | Save the Optuna study (SQLite) and its figures. Without it, only the TensorBoard logs are written |
 
@@ -340,7 +341,7 @@ python classification/evaluate_classifier.py -t STFT -c binary --only-figures   
 
 ## 5️⃣ Compare two models — `compare_models.py`
 
-Paired statistical comparison of two models of the binary task (e.g. `STFT_binary` and `STFT_no_denoise_binary`: the same pipeline with and without the transient removal). Both are trained and evaluated with the same splits and seeds, so they predict the same fragments. **Δ = metric of model B − metric of model A**. The fragments of the same patient are not independent, so the resamples and the permutations are of **patients**. Only the stored predictions are read: neither the models nor the images are needed.
+Paired statistical comparison of two models of the binary task (e.g. `STFT_binary` and `STFT_no_denoise_binary`: the same pipeline with and without the transient removal; or `STFT_binary` and `STFT_dB_binary`: linear and log amplitude). Both are trained and evaluated with the same splits and seeds, so they predict the same fragments. **Δ = metric of model B − metric of model A**. The fragments of the same patient are not independent, so the resamples and the permutations are of **patients**. Only the stored predictions are read: neither the models nor the images are needed.
 
 | Level | Data | Tests |
 |:------|:-----|:------|

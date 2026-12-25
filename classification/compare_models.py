@@ -62,6 +62,7 @@ Execution:
         - type_a, type_b: RTFs used as input of the models (model A: reference):
             - STFT
             - STFT_no_denoise
+            - STFT_dB
         --only-figures: Only save the figures (step 4), from the .csv files already saved
 """
 

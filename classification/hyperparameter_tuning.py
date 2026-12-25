@@ -34,6 +34,8 @@ Execution:
     python classification/hyperparameter_tuning.py -t <type> [-c <classification>] [-s]
         - type: RTF used as input of the model:
             - STFT
+            - STFT_no_denoise
+            - STFT_dB
         - classification: classification task (default = multiclass):
             - multiclass
             - binary
@@ -72,7 +74,7 @@ TASKS = {
 }
 
 # Representaciones Tiempo-Frecuencia disponibles
-RTFS = ["STFT", "STFT_no_denoise"]  # STFT_no_denoise: STFT without transient removal
+RTFS = ["STFT", "STFT_no_denoise", "STFT_dB"]  # STFT_no_denoise: STFT without transient removal; STFT_dB: log amplitude
 
 # Paths
 SPLITS_PATH = CLASSIFICATION_PATH / "splits" / "splits.csv"
@@ -84,6 +86,7 @@ SPECTROGRAMS_PATH = DATASET_DATASET_PATH / "spectrogram"
 PATHS = {
     "STFT": SPECTROGRAMS_PATH,
     "STFT_no_denoise": DATASET_DATASET_PATH / "spectrogram_no_denoise",
+    "STFT_dB": DATASET_DATASET_PATH / "spectrogram_dB",
 }
 
 

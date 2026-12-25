@@ -7,15 +7,17 @@ Generates a folder with the desired Time-Frequency Representation (RTF) of each 
 (transient removal, 2 seconds and z-score: see pre_process_fragments.py).
 
 Requires (5/7):
-    dataset/dataset/preprocessed/{x}.wav
+    dataset/dataset/preprocessed/{x}.wav (STFT_no_denoise: dataset/dataset/preprocessed_no_denoise/{x}.wav)
 
-Generates:s
-    dataset/dataset/{RTF}/{x}.tiff
+Generates:
+    dataset/dataset/{RTF folder}/{x}.tiff
 
 Execution:
     python dataset/get_rtf.py -t <type>
         - type: Desired RTF files to obtain:
-            - STFT    
+            - STFT: linear amplitude -> spectrogram/
+            - STFT_no_denoise: STFT without the transient removal -> spectrogram_no_denoise/
+            - STFT_dB: log (dB) amplitude -> spectrogram_dB/
 """
 
 
@@ -35,7 +37,7 @@ from src.calculate_rtf import calculate_rtf
 CHUNKSIZE = 1  # Fragments sent to each worker per batch
 
 # Representaciones Tiempo-Frecuencia disponibles
-RTFS = ["STFT", "STFT_no_denoise"]  # STFT_no_denoise: STFT without transient removal
+RTFS = ["STFT", "STFT_no_denoise", "STFT_dB"]  # STFT_no_denoise: STFT without transient removal; STFT_dB: log amplitude
 
 # Paths
 DATASET_PATH = Path("dataset")
@@ -47,12 +49,14 @@ SPECTROGRAMS_PATH = DATASET_DATASET_PATH / "spectrogram"
 PATHS = {
     "STFT": SPECTROGRAMS_PATH,
     "STFT_no_denoise": DATASET_DATASET_PATH / "spectrogram_no_denoise",
+    "STFT_dB": DATASET_DATASET_PATH / "spectrogram_dB",
 }
 
 # Pre-processed fragments and RTF computed (see src/calculate_rtf.py) of each type
 SOURCES = {
     "STFT": (PREPROCESSED_PATH, "STFT"),
     "STFT_no_denoise": (PREPROCESSED_NO_DENOISE_PATH, "STFT"),
+    "STFT_dB": (PREPROCESSED_PATH, "STFT_dB"),
 }
 
 

@@ -15,6 +15,7 @@ from skimage.transform import resize
 
 
 EPS = 1e-7
+GAMMA_DB = 1.5  # Gamma correction of the dB spectrogram (calculate_stft_db)
 
 FMIN = 50
 FMAX = 1050
@@ -151,7 +152,52 @@ def calculate_stft(signal: np.ndarray, fs: float) -> np.ndarray:
     return S_cmap
 
 
-CALCULATE_RTF = {"STFT": calculate_stft}
+def calculate_stft_db(signal: np.ndarray, fs: float) -> np.ndarray:
+    """
+    Same as calculate_stft, but with the amplitude in dB (log amplitude) instead of linear:
+    - Calculates the STFT (Hann window - 400 samples; hop - 10 samples; 2048 samples FFT)
+    - Crop frequencies [50 - 1050] Hz
+    - STFT normalization (max = 0 dB) and conversion to dB, with a floor of 10·log10(EPS) = -70 dB
+    - Linear mapping of [-70, 0] dB to [0, 1] and gamma correction (GAMMA_DB)
+    - One channel of the custom colormap for dB: the colors of COLORMAP placed at their CIELAB arc
+      length (perceptually uniform) and without the implicit gamma of COLORMAP_1CH, i.e. 1 - x
+      (1 = no energy, as COLORMAP_1CH)
+
+    Parameters
+    ----------
+    signal: np.ndarray
+        The respiratory sound
+    fs: float
+        Sample frequency
+
+    Returns
+    -------
+    S_cmap: np.ndarray
+        The spectogram
+    """
+    # STFT calculation and spectrogram
+    stft = ShortTimeFFT(hann(N), HOP, fs, mfft=NFFT, scale_to="psd")
+    spectrogram = stft.spectrogram(signal)
+    f = stft.f
+
+    # Crop frequencies
+    mask = (f >= FMIN) & (f <= FMAX)
+    spectrogram_masked = spectrogram[mask]
+
+    # dB relative to the maximum, in [10·log10(EPS), 0] dB
+    S_dB = 10*np.log10(spectrogram_masked/spectrogram_masked.max() + EPS)
+    db_floor = 10*np.log10(EPS)
+
+    # [-70, 0] dB -> [0, 1] and gamma correction
+    S = np.clip((S_dB - db_floor)/(-db_floor), 0, 1)**GAMMA_DB
+
+    # Custom colormap for dB (one channel, perceptually uniform: 1 - x)
+    S_cmap = 1 - S
+
+    return S_cmap
+
+
+CALCULATE_RTF = {"STFT": calculate_stft, "STFT_dB": calculate_stft_db}
 
 
 def calculate_rtf(rtf_type: str, signal: np.ndarray, fs: float) -> np.ndarray:

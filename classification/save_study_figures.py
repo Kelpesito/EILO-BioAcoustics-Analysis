@@ -19,6 +19,8 @@ Execution:
     python classification/save_study_figures.py -t <type> [-c <classification>]
         - type: RTF used as input of the model:
             - STFT
+            - STFT_no_denoise
+            - STFT_dB
         - classification: classification task (default = multiclass):
             - multiclass
             - binary

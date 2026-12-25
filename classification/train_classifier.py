@@ -52,6 +52,8 @@ Execution:
     python classification/train_classifier.py -t <type> [-c <classification>] [--skip-cv | --only-figures]
         - type: RTF used as input of the model:
             - STFT
+            - STFT_no_denoise
+            - STFT_dB
         - classification: classification task (default = multiclass):
             - multiclass
             - binary

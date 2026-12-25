@@ -144,13 +144,18 @@ EILO-BioAcoustics-Analysis/
 
 ## 📝 Changelog
 
+- **v3.2.4**
+    - New variant of the input with log (dB) amplitude, to compare it with the linear amplitude of `STFT`:
+        - `dataset/src/calculate_rtf.py`: new `calculate_stft_db()` (type `STFT_dB`): the same spectrogram as `calculate_stft()` (linear frequency, 50–1050 Hz, normalized to its maximum), in dB with a floor of −70 dB (`EPS`), mapped to [0, 1], gamma correction (new constant `GAMMA_DB` = 1.5) and one channel of a custom colormap for dB: the colors of `COLORMAP`, perceptually uniform and without the implicit gamma (cube) of `COLORMAP_1CH`, i.e. 1 − x. `calculate_stft()` is unchanged.
+        - `dataset/get_rtf.py`: new type `STFT_dB`, computed from `preprocessed/` (with the transient removal) and saved in `dataset/dataset/spectrogram_dB/`.
+        - `classification/hyperparameter_tuning.py`: new type `STFT_dB` (also accepted by `save_study_figures.py`, `train_classifier.py`, `evaluate_classifier.py` and `compare_models.py`); its results are saved in `classification/results/STFT_dB_binary/`.
+
 - **v3.2.3**
     - New notebook `classification/explainability.ipynb`: explainability of a model of the binary task with Grad-CAM and occlusion, on the test set (ensemble) or the validation set (model of each fold). Examples of each type of sound and outcome, profiles by frequency and time of each type of sound, correct vs missed adventitious sounds, sanity check with a randomized model, and attention on the transients of the models with and without the transient removal.
     - New package `classification/src/explainability/`:
         - `attribution.py`: `grad_cam()` (last convolution of a convolutional block, before its MaxPool; in an ensemble, sum of the maps of its models), `occlusion()` (bands of frequencies or of times replaced by 0, the value of `FreqMask` / `TimeMask`) and `cam_profiles()`.
         - `data.py`: time and frequency axes of the images, loading of models and images, and `apply_by_model()` (each fragment explained with the model not trained with it).
     - New `classification/src/utils/explainability_figures.py`: figures of the notebook.
-    - `README.md` and `classification/README.md`: documentation of the explainability.
 
 - **v3.2.2**
     - Documentation of the statistical comparison of two models (v3.2.1):
