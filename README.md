@@ -135,7 +135,7 @@ EILO-BioAcoustics-Analysis/
 | Directory / File       | Description                                                                                                              |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `dataset/`             | Data preparation pipeline: ingestion of SPRSound, metadata curation, quality filtering, fragment extraction, RTFs, label and duration filtering, and exploratory notebooks. See [dataset/README.md](dataset/README.md) for the full pipeline description. |
-| `denoising/`           | Development of the transient (click) removal filter used in the fragment pre-processing: algorithm development notebooks, interactive summary figures and evaluation of the algorithm with artificially inserted artifacts, and the plan of the optimization of its parameters. Not yet ported to the dataset pipeline. See [denoising/README.md](denoising/README.md) for the full pipeline description. |
+| `denoising/`           | Development of the transient (click) removal filter used in the fragment pre-processing: algorithm development notebooks, interactive summary figures, evaluation of the algorithm with artificially inserted artifacts, and the optimization of its parameters. Its optimized version (C4) is used by the dataset pipeline (`dataset/src/remove_noise.py`). See [denoising/README.md](denoising/README.md) for the full pipeline description. |
 | `classification/`      | Respiratory sound classification pipeline (work in progress): patient-level data splits, training and hyperparameter tuning (Optuna) of a baseline 2D-CNN, evaluation on the test set, statistical comparison of two models, explainability (Grad-CAM and occlusion), and a planned ablation study for model-architecture selection. See [classification/README.md](classification/README.md) for the full pipeline description. |
 | `ICBHI/`               | Auxiliary analysis on the ICBHI 2017 Challenge dataset: extracts per-cycle fragments and studies respiratory-cycle duration distributions in a pediatric population, as a sanity check for whether SPRSound's fragments need duration-based filtering. Not part of the main dataset/classification pipeline. See [ICBHI/README.md](ICBHI/README.md) for the full description. |
 | `README.md`            | This file.                                                                                                                |
@@ -143,6 +143,9 @@ EILO-BioAcoustics-Analysis/
 ---
 
 ## 📝 Changelog
+
+- **v3.2.5**
+    - Model `STFT_dB_binary` trained (hyperparameter tuning, cross-validation and ensemble) and evaluated on the test set; `classification/training.ipynb` executed with it. The hyperparameter tuning stopped at trial 115 of 150 (time limit of the HPC job), after the best trial (38) had converged.
 
 - **v3.2.4**
     - New variant of the input with log (dB) amplitude, to compare it with the linear amplitude of `STFT`:
